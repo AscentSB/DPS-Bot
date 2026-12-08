@@ -401,6 +401,8 @@ pub fn class_excluded_item(cls: Class, id: &str) -> bool {
 }
 
 pub const BLACKSMITH_REFORGE_COST: f64 = 500.0;
+/// 0.28: Basic Reforging and every reforge stone need Mining V. A hidden skills API counts as met.
+pub const REFORGE_MINING_LEVEL: i32 = 5;
 pub const ARMOR_REFORGE: &str = "ancient";
 
 pub const AUCTION_REFRESH_MS: u64 = 5 * 60 * 1000;

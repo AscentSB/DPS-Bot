@@ -68,7 +68,21 @@ for (const [stoneId, r] of Object.entries(stones)) {
   };
 }
 
-const accessories = { upgrades: misc.talisman_upgrades, ignored: misc.ignored_talisman };
+// Chains NEU's talisman_upgrades does not have yet (0.28), merged in so a lower tier never counts beside a higher one.
+const EXTRA_UPGRADES = {
+  WOLF_TALISMAN: ['WOLF_RING', 'WOLF_ARTIFACT'],
+  WOLF_RING: ['WOLF_ARTIFACT'],
+  FISH_AFFINITY_TALISMAN: ['FISH_AFFINITY_RING', 'FISH_AFFINITY_ARTIFACT', 'FISH_AFFINITY_RELIC', 'FISH_AFFINITY_HEIRLOOM'],
+  FISH_AFFINITY_RING: ['FISH_AFFINITY_ARTIFACT', 'FISH_AFFINITY_RELIC', 'FISH_AFFINITY_HEIRLOOM'],
+  FISH_AFFINITY_ARTIFACT: ['FISH_AFFINITY_RELIC', 'FISH_AFFINITY_HEIRLOOM'],
+  FISH_AFFINITY_RELIC: ['FISH_AFFINITY_HEIRLOOM'],
+};
+export function mergeUpgrades(upgrades, extra) {
+  const out = { ...upgrades };
+  for (const [id, ups] of Object.entries(extra)) out[id] = [...new Set([...(out[id] ?? []), ...ups])];
+  return out;
+}
+const accessories = { upgrades: mergeUpgrades(misc.talisman_upgrades, EXTRA_UPGRADES), ignored: misc.ignored_talisman };
 
 // Fragged (STARRED_) items: base item + dungeon boss fragments, from NEU recipes.
 const hypixel = await (await fetch('https://api.hypixel.net/v2/resources/skyblock/items')).json();
@@ -77,11 +91,13 @@ const fragged = {};
 await Promise.all(starred.map(async (id) => {
   const res = await fetch(`https://raw.githubusercontent.com/NotEnoughUpdates/NotEnoughUpdates-REPO/master/items/${id}.json`);
   if (!res.ok) return;
-  const recipe = (await res.json()).recipe;
+  const item = await res.json();
+  // Newer items (STARRED_TERMINATOR, 0.28) only have a `recipes` list, whose entries also carry type/count keys.
+  const recipe = item.recipe ?? item.recipes?.find((r) => r.type === 'crafting');
   if (!recipe) return;
   const counts = {};
-  for (const cell of Object.values(recipe)) {
-    if (!cell) continue;
+  for (const [slot, cell] of Object.entries(recipe)) {
+    if (!cell || !/^[A-C][1-3]$/.test(slot)) continue;
     const [item, qty] = cell.split(':');
     counts[item] = (counts[item] ?? 0) + Number(qty || 1);
   }

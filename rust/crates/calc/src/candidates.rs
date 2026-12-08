@@ -822,7 +822,7 @@ impl<'a> B<'a> {
                 let rarity = stat_rarity(item_rarity_of(&st)).to_string();
                 let mut rolls: Option<usize> = None;
                 for reforge in all_reforges() {
-                    if !reforge_allowed(reforge, &st.id, cat, ctx.mode) || (!has_dps_stats(reforge.stats_for(&rarity)) && reforge.cata_stat.is_none()) {
+                    if !reforge_allowed(reforge, &st.id, cat, ctx.mode, ctx.skills.as_ref()) || (!has_dps_stats(reforge.stats_for(&rarity)) && reforge.cata_stat.is_none()) {
                         continue;
                     }
                     if same_reforge(&st.reforge, reforge) {
@@ -1384,7 +1384,7 @@ impl<'a> B<'a> {
         let mut best: Option<usize> = None;
         let mut best_score = f64::NEG_INFINITY;
         for reforge in all_reforges() {
-            if !reforge_allowed(reforge, &dummy.id, dummy.category.as_deref(), self.ctx.mode) {
+            if !reforge_allowed(reforge, &dummy.id, dummy.category.as_deref(), self.ctx.mode, self.ctx.skills.as_ref()) {
                 continue;
             }
             if !has_dps_stats(reforge.stats_for(&rarity)) && reforge.cata_stat.is_none() {

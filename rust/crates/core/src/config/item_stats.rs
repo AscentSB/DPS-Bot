@@ -68,6 +68,7 @@ pub static ITEM_STATS: &[ItemStatDef] = &[
     ItemStatDef { id: "MASTER_SKULL_TIER_5", stats: &[(Stat::MultStrength, 1.06)], master_mode_only: true, ..B },
     ItemStatDef { id: "MASTER_SKULL_TIER_6", stats: &[(Stat::MultStrength, 1.08)], master_mode_only: true, ..B },
     ItemStatDef { id: "MASTER_SKULL_TIER_7", stats: &[(Stat::MultStrength, 1.1)], master_mode_only: true, ..B },
+    ItemStatDef { id: "STARRED_TERMINATOR", stats: &[(Stat::MultCritChance, 0.25)], arrows: Some(3.0), shot_ticks: Some(10.0), ..B },
 ];
 
 /// JS `ITEM_STATS[id]`.
@@ -92,6 +93,7 @@ pub fn item_stats(id: &str) -> Option<&'static ItemStatDef> {
         "MASTER_SKULL_TIER_5" => 16,
         "MASTER_SKULL_TIER_6" => 17,
         "MASTER_SKULL_TIER_7" => 18,
+        "STARRED_TERMINATOR" => 19,
         _ => return None,
     };
     Some(&ITEM_STATS[i])

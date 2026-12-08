@@ -63,6 +63,9 @@ export const ITEM_STATS = {
   MASTER_SKULL_TIER_6: { stats: { multStrength: 1.08 }, masterModeOnly: true },
   MASTER_SKULL_TIER_7: { stats: { multStrength: 1.1 }, masterModeOnly: true },
 
+  // Fragged Terminator (0.28, Voidgloom fragments): same bow, a little more damage and strength.
+  STARRED_TERMINATOR: { stats: { multCritChance: 0.25 }, arrows: 3, shotTicks: 10 },
+
   // Example: a sword that adds +25% damage against dragons only.
   // EXAMPLE_SWORD: { dragon: { additiveDamage: 25 } },
 };

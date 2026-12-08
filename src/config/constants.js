@@ -347,6 +347,9 @@ export const CLASS_EXCLUDED_ITEMS = {
 // Source: https://hypixelskyblock.minecraft.wiki/w/Reforging#Basic_Reforging
 export const BLACKSMITH_REFORGE_COST = 500;
 
+// 0.28: Basic Reforging and every reforge stone need Mining V. A hidden skills API counts as met.
+export const REFORGE_MINING_LEVEL = 5;
+
 // Armor only ever gets Ancient: nothing else is offered or assumed on armor. (Light on Maxor's boots would
 // win on paper by freeing tuning points, but most players wear the same boots all run.)
 export const ARMOR_REFORGE = 'ancient';

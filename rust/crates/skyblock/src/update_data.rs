@@ -303,6 +303,50 @@ pub struct Outputs {
     pub fragged_count: usize,
 }
 
+/// Chains NEU's talisman_upgrades does not have yet (0.28), merged in so a lower tier never counts beside a higher one.
+const EXTRA_UPGRADES: &[(&str, &[&str])] = &[
+    ("WOLF_TALISMAN", &["WOLF_RING", "WOLF_ARTIFACT"]),
+    ("WOLF_RING", &["WOLF_ARTIFACT"]),
+    ("FISH_AFFINITY_TALISMAN", &["FISH_AFFINITY_RING", "FISH_AFFINITY_ARTIFACT", "FISH_AFFINITY_RELIC", "FISH_AFFINITY_HEIRLOOM"]),
+    ("FISH_AFFINITY_RING", &["FISH_AFFINITY_ARTIFACT", "FISH_AFFINITY_RELIC", "FISH_AFFINITY_HEIRLOOM"]),
+    ("FISH_AFFINITY_ARTIFACT", &["FISH_AFFINITY_RELIC", "FISH_AFFINITY_HEIRLOOM"]),
+    ("FISH_AFFINITY_RELIC", &["FISH_AFFINITY_HEIRLOOM"]),
+];
+
+/// JS `mergeUpgrades(talisman_upgrades, EXTRA_UPGRADES)`: existing chains keep their order, new ids append.
+pub fn merge_upgrades(upgrades: &J) -> J {
+    let J::Obj(o) = upgrades else { return upgrades.clone() };
+    let mut out = o.clone();
+    for &(id, ups) in EXTRA_UPGRADES {
+        let mut list = match out.get(id) {
+            Some(J::Arr(a)) => a.clone(),
+            _ => Vec::new(),
+        };
+        for &u in ups {
+            if !list.iter().any(|x| x.str() == Some(u)) {
+                list.push(J::Str(u.to_owned()));
+            }
+        }
+        out.insert(id.to_owned(), J::Arr(list));
+    }
+    J::Obj(out)
+}
+
+/// `A1`..`C3`: crafting grid cells (a `recipes` entry also has type/count/overrideOutputId).
+fn is_grid_slot(slot: &str) -> bool {
+    let b = slot.as_bytes();
+    b.len() == 2 && (b'A'..=b'C').contains(&b[0]) && (b'1'..=b'3').contains(&b[1])
+}
+
+/// NEU item -> its crafting grid: `recipe`, or the first crafting entry of `recipes` (newer items, STARRED_TERMINATOR).
+pub fn crafting_grid(item: &J) -> Option<&J> {
+    if let Some(r) = item.get("recipe").filter(|r| r.truthy()) {
+        return Some(r);
+    }
+    let Some(J::Arr(list)) = item.get("recipes") else { return None };
+    list.iter().find(|r| r.get("type").and_then(J::str) == Some("crafting"))
+}
+
 /// Starred item recipe -> `[base, { id, parts }]` (None when the recipe does not apply).
 pub fn fragged_entry(id: &str, recipe: &J) -> Option<(String, J)> {
     let J::Obj(cells) = recipe else {
@@ -312,7 +356,10 @@ pub fn fragged_entry(id: &str, recipe: &J) -> Option<(String, J)> {
         return None;
     }
     let mut counts: IndexMap<String, f64> = IndexMap::new();
-    for (_, cell) in ordered(cells) {
+    for (slot, cell) in ordered(cells) {
+        if !is_grid_slot(slot) {
+            continue;
+        }
         let Some(cell) = cell.str() else { continue };
         if cell.is_empty() {
             continue;
@@ -487,14 +534,14 @@ pub fn build_outputs(basic: &J, stones: &J, misc: &J, pet_meta: &J, pet_nums: &J
     }
 
     let mut acc = IndexMap::new();
-    let upgrades = misc.get("talisman_upgrades");
-    if let Some(u) = upgrades {
+    let upgrades = misc.get("talisman_upgrades").map(merge_upgrades);
+    if let Some(u) = &upgrades {
         acc.insert("upgrades".to_owned(), u.clone());
     }
     if let Some(i) = misc.get("ignored_talisman") {
         acc.insert("ignored".to_owned(), i.clone());
     }
-    let accessory_families = match upgrades {
+    let accessory_families = match &upgrades {
         Some(J::Obj(o)) => o.len(),
         _ => return Err("misc.json has no talisman_upgrades".into()),
     };
@@ -628,7 +675,7 @@ pub async fn update_data(out_dir: impl AsRef<Path>) -> Result<UpdateSummary, Str
                 return None;
             }
             let v: J = serde_json::from_slice(&res.bytes().await.ok()?).ok()?;
-            fragged_entry(&id, v.get("recipe")?)
+            fragged_entry(&id, crafting_grid(&v)?)
         }));
     }
     let mut fragged = Vec::new();
@@ -733,6 +780,22 @@ mod tests {
         assert_eq!(base, "SHADOW_ASSASSIN_HELMET");
         assert_eq!(stringify(&e, None), r#"{"id":"STARRED_SHADOW_ASSASSIN_HELMET","parts":[{"id":"LIVID_FRAGMENT","qty":12},{"id":"X","qty":1}]}"#);
         assert!(fragged_entry("STARRED_Q", &r).is_none());
+    }
+
+    #[test]
+    fn extra_upgrades_merge() {
+        let m = merge_upgrades(&j(r#"{"WOLF_TALISMAN":["WOLF_RING"],"A":["B"]}"#));
+        assert_eq!(stringify(m.get("WOLF_TALISMAN").unwrap(), None), r#"["WOLF_RING","WOLF_ARTIFACT"]"#);
+        assert_eq!(stringify(m.get("A").unwrap(), None), r#"["B"]"#);
+        assert_eq!(stringify(m.get("FISH_AFFINITY_RELIC").unwrap(), None), r#"["FISH_AFFINITY_HEIRLOOM"]"#);
+    }
+
+    #[test]
+    fn fragged_recipes_list() {
+        let item = j(r#"{"recipes":[{"type":"forge","inputs":[]},{"A2":"VOIDGLOOM_FRAGMENT:6","A3":"NULL_OVOID:48","B1":"VOIDGLOOM_FRAGMENT:6","B2":"","B3":"TERMINATOR:1","C2":"VOIDGLOOM_FRAGMENT:6","C3":"NULL_OVOID:48","type":"crafting","count":1,"overrideOutputId":"STARRED_TERMINATOR"}]}"#);
+        let (base, e) = fragged_entry("STARRED_TERMINATOR", crafting_grid(&item).unwrap()).unwrap();
+        assert_eq!(base, "TERMINATOR");
+        assert_eq!(stringify(&e, None), r#"{"id":"STARRED_TERMINATOR","parts":[{"id":"VOIDGLOOM_FRAGMENT","qty":18},{"id":"NULL_OVOID","qty":96}]}"#);
     }
 }
 

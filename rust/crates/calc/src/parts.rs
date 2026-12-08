@@ -7,7 +7,7 @@ use dps_core::config::enchants::{enchant, skipped_sword_enchant, table_enchant_x
 use dps_core::data::{all_reforges, get_reforge, Reforge};
 use dps_core::kinds::Mode;
 use dps_core::clean_name;
-use dps_core::model::{ItemState, PriceSource, PriceTables, Resource};
+use dps_core::model::{ItemState, Map, PriceSource, PriceTables, Resource};
 use std::borrow::Cow;
 
 /// A cost part: `{ id, qty }` (qty defaults to 1) or `{ coins }` (gem slot unlock fees and fixed fees).
@@ -311,7 +311,10 @@ pub fn combine_parts(upper: &str, from: i32, to: i32, prices: &PriceTables) -> O
 // ---------------------------------------------------------------------------------------------------------------
 
 /// JS `reforgeAllowed(key, reforge, item, ctx)`: armor only takes Ancient (`ARMOR_REFORGE`) outside the Mage RCM set.
-pub fn reforge_allowed(reforge: &Reforge, id: &str, category: Option<&str>, mode: Mode) -> bool {
+pub fn reforge_allowed(reforge: &Reforge, id: &str, category: Option<&str>, mode: Mode, skills: Option<&Map<i32>>) -> bool {
+    if skills.and_then(|s| s.get("MINING")).is_some_and(|&m| m < REFORGE_MINING_LEVEL) {
+        return false;
+    }
     if category.is_some_and(|c| ARMOR_SLOTS.contains(&c)) && reforge.key != ARMOR_REFORGE && mode != Mode::Rcm {
         return false;
     }

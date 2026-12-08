@@ -1,7 +1,7 @@
 import {
   CLASSES, CLASS_WEAPON_CATEGORIES, ARMOR_SLOTS, EQUIPMENT_SLOTS, ACCESSORY_CATEGORY, MASTER_STAR_IDS,
   MAX_MASTER_STARS, MAX_STARS, DUAL_WIELD_WEAPONS, IMPLOSION_BELT_ID, HOT_POTATO, FUMING_POTATO, ART_OF_WAR, RECOMBOBULATOR_ID, RAGNAROCK_ID,
-  MAX_UPGRADES_LISTED, BLACKSMITH_REFORGE_COST, ARMOR_REFORGE, equipmentSlot, MAXOR_BOOTS_ID, REMOVED_ITEMS, NECRON_BOOTS_ID, CLEAR_BOOTS_CLASSES, CLASS_EXCLUDED_ITEMS, WITHER_IMPACT_WEAPONS, WITHER_SCROLLS, SA_CLOAK_IDS, blessingsWith, SKELETON_MASTER_CHEST_CLASSES, SKELETON_MASTER_CHESTS, SKELETON_MASTER_CHEST_CATA,
+  MAX_UPGRADES_LISTED, BLACKSMITH_REFORGE_COST, REFORGE_MINING_LEVEL, ARMOR_REFORGE, equipmentSlot, MAXOR_BOOTS_ID, REMOVED_ITEMS, NECRON_BOOTS_ID, CLEAR_BOOTS_CLASSES, CLASS_EXCLUDED_ITEMS, WITHER_IMPACT_WEAPONS, WITHER_SCROLLS, SA_CLOAK_IDS, blessingsWith, SKELETON_MASTER_CHEST_CLASSES, SKELETON_MASTER_CHESTS, SKELETON_MASTER_CHEST_CATA,
   HYPERION_ID, RCM_ULTIMATES,
 } from '../config/constants.js';
 import { ENCHANTS, enchantMaxLevel, TABLE_ENCHANT_XP, ENCHANT_TABLE_TWO_BOTTLES, GRAND_EXP_BOTTLE_ID, ENCHANT_UPGRADE_ITEMS, skippedSwordEnchant } from '../config/enchants.js';
@@ -1085,6 +1085,8 @@ export function availableUpgrades(loadout, ctx, prices) {
 // Armor only takes Ancient (ARMOR_REFORGE); everything else takes any reforge that fits. The Mage RCM clear set
 // is its own armor, so any armor reforge (Necrotic, Loving, ...) is allowed there.
 function reforgeAllowed(key, reforge, item, ctx) {
+  const mining = ctx?.player?.skills?.MINING;
+  if (mining != null && mining < REFORGE_MINING_LEVEL) return false;
   if (ARMOR_SLOTS.includes(item.category) && key !== ARMOR_REFORGE && ctx?.mode !== 'rcm') return false;
   return reforgeAppliesTo(reforge, item);
 }
