@@ -150,7 +150,7 @@ pub static POWERS: &[Power] = &[
     },
     Power {
         key: "itchy",
-        stats: &[st!(strength, 30.0), st!(critDamage, 35.0), st!(speed, 5.0), st!(attackSpeed, 30.0)],
+        stats: &[st!(strength, 10.0), st!(critDamage, 40.0), st!(attackSpeed, 30.0)],
         bonus: &[(Stat::Strength, 15.0), (Stat::CritDamage, 15.0)],
     },
     Power { key: "frozen", stats: &[], bonus: &[(Stat::Strength, 25.0), (Stat::CritDamage, 25.0)] },

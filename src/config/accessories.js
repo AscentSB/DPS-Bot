@@ -54,7 +54,7 @@ export const POWERS = {
   adept: stone({ intelligence: 10 }),
   sighted: stone({ intelligence: 100 }),
   crumbly: stone({ intelligence: 15, critChance: 5, attackSpeed: 10 }, { speed: 25 }),
-  itchy: stone({ strength: 30, critDamage: 35, speed: 5, attackSpeed: 30 }, { strength: 15, critDamage: 15 }),
+  itchy: stone({ strength: 10, critDamage: 40, attackSpeed: 30 }, { strength: 15, critDamage: 15 }),
   frozen: stone({}, { strength: 25, critDamage: 25 }),
   slender: stone({ strength: 25, critDamage: 25, intelligence: 25, speed: 5, attackSpeed: 15 }, { strength: 50 }),
   demonic: stone({ strength: 23, intelligence: 77 }, { critDamage: 50 }),
