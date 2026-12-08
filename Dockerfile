@@ -38,10 +38,12 @@ RUN apt-get update \
  && useradd --system --uid 1000 --create-home --home-dir /app dps \
  && mkdir -p /app/data && chown dps:dps /app/data
 ENV USAGE_FILE=/app/data/usage.json \
-    CHANNELS_FILE=/app/data/channels.json
+    CHANNELS_FILE=/app/data/channels.json \
+    API_KEY_FILE=/app/data/hypixel_key
 WORKDIR /app
 COPY --from=build /dps-bot /usr/local/bin/dps-bot
-# usage.json (the /dps run counter) and channels.json (enabled /dps channels) live in /app/data; mount a volume there to keep them across restarts.
+# usage.json (the /dps run counter), channels.json (enabled /dps channels) and hypixel_key (set with /apikey) live in
+# /app/data; mount a volume there to keep them across restarts.
 VOLUME /app/data
 USER dps
 

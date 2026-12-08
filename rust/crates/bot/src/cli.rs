@@ -182,27 +182,38 @@ pub async fn deploy() -> i32 {
         return 1;
     };
     let guild = env("GUILD_ID");
-    let url = match &guild {
-        Some(g) => format!("https://discord.com/api/v10/applications/{client_id}/guilds/{g}/commands"),
-        None => format!("https://discord.com/api/v10/applications/{client_id}/commands"),
-    };
-    let body = crate::command::all_registrations();
-    let client = dps_skyblock::http::new_client();
-    match client.put(&url).header("Authorization", format!("Bot {}", token.trim())).json(&body).send().await {
-        Ok(r) if r.status().is_success() => {
-            println!("Registered /dps and /dps-channel {}.", guild.map(|g| format!("in guild {g}")).unwrap_or_else(|| "globally".into()));
-            0
+    let global = format!("https://discord.com/api/v10/applications/{client_id}/commands");
+    // /apikey is DM-only, so it is always global (guild commands never show in DMs). A PUT replaces the whole list
+    // at that URL, so with GUILD_ID /dps and /dps-channel go to the guild and /apikey alone to the global list.
+    let mut puts = vec![];
+    match &guild {
+        Some(g) => {
+            let url = format!("https://discord.com/api/v10/applications/{client_id}/guilds/{g}/commands");
+            puts.push((url, crate::command::all_registrations(), format!("/dps and /dps-channel in guild {g}")));
+            puts.push((global, serde_json::json!([crate::apikey::registration()]), "/apikey globally".to_string()));
         }
-        Ok(r) => {
-            let status = r.status();
-            eprintln!("Discord answered {status}: {}", r.text().await.unwrap_or_default());
-            1
-        }
-        Err(e) => {
-            eprintln!("{e}");
-            1
+        None => {
+            let mut all = crate::command::all_registrations();
+            all.as_array_mut().expect("array").push(crate::apikey::registration());
+            puts.push((global, all, "/dps, /dps-channel and /apikey globally".into()));
         }
     }
+    let client = dps_skyblock::http::new_client();
+    for (url, body, what) in puts {
+        match client.put(&url).header("Authorization", format!("Bot {}", token.trim())).json(&body).send().await {
+            Ok(r) if r.status().is_success() => println!("Registered {what}."),
+            Ok(r) => {
+                let status = r.status();
+                eprintln!("Discord answered {status}: {}", r.text().await.unwrap_or_default());
+                return 1;
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                return 1;
+            }
+        }
+    }
+    0
 }
 
 /// `update-data [dir]`: rewrites the NEU-derived JSON files (default `src/data`).

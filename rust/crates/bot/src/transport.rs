@@ -253,6 +253,10 @@ impl Interaction {
     pub async fn defer_reply(&self) -> Result<()> {
         self.respond(json!({ "type": CALLBACK_DEFERRED_MESSAGE })).await
     }
+    /// A deferred reply only the user sees.
+    pub async fn defer_reply_ephemeral(&self) -> Result<()> {
+        self.respond(json!({ "type": CALLBACK_DEFERRED_MESSAGE, "data": { "flags": EPHEMERAL } })).await
+    }
     pub async fn update(&self, msg: impl Into<Message>) -> Result<()> {
         self.respond(json!({ "type": CALLBACK_UPDATE, "data": msg.into().to_json() })).await
     }

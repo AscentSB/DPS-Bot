@@ -23,6 +23,30 @@ pub use crate::member::{
 
 const API: &str = "https://api.hypixel.net/v2";
 
+/// A key set while running (the /apikey command) wins over `HYPIXEL_API_KEY`.
+static KEY_OVERRIDE: std::sync::RwLock<Option<String>> = std::sync::RwLock::new(None);
+
+/// Use `key` for every later profile fetch.
+pub fn set_api_key(key: String) {
+    *KEY_OVERRIDE.write().unwrap_or_else(|e| e.into_inner()) = Some(key);
+}
+
+/// The key set with [`set_api_key`], else `HYPIXEL_API_KEY`.
+fn current_api_key() -> Option<String> {
+    let set = KEY_OVERRIDE.read().unwrap_or_else(|e| e.into_inner()).clone();
+    set.or_else(|| std::env::var("HYPIXEL_API_KEY").ok()).filter(|k| !k.is_empty())
+}
+
+/// One cheap authenticated request (`/counts`): Ok when Hypixel accepts the key.
+pub async fn check_api_key(client: &Client, key: &str) -> Result<(), String> {
+    match get_json::<serde_json::Value>(client, &format!("{API}/counts"), &[("API-Key", key)]).await {
+        Ok(Some(v)) if v["success"] == true => Ok(()),
+        Err(e) if e.starts_with("HTTP 403") => Err("Hypixel rejected that key (HTTP 403).".into()),
+        Err(e) => Err(format!("Could not check the key: {e}")),
+        Ok(_) => Err("Could not check the key: unexpected answer from Hypixel.".into()),
+    }
+}
+
 type Shared<T> = Option<Result<T, String>>;
 
 async fn wait_for<T: Clone>(mut rx: watch::Receiver<Shared<T>>) -> Result<T, String> {
@@ -172,7 +196,7 @@ struct Inner {
 pub struct Hypixel(Arc<Inner>);
 
 impl Hypixel {
-    /// The real API; the key is read from `HYPIXEL_API_KEY` when a profile is fetched.
+    /// The real API; the key ([`set_api_key`], else `HYPIXEL_API_KEY`) is read when a profile is fetched.
     pub fn new(client: Client) -> Self {
         Self::with_base(client, API, None)
     }
@@ -307,7 +331,7 @@ async fn fetch_selected_profile(inner: &Inner, uuid: &str) -> Result<Option<Arc<
     let key = match &inner.api_key {
         Some(k) if !k.is_empty() => k.clone(),
         Some(_) => return Err("HYPIXEL_API_KEY is not set.".into()),
-        None => std::env::var("HYPIXEL_API_KEY").ok().filter(|k| !k.is_empty()).ok_or("HYPIXEL_API_KEY is not set.")?,
+        None => current_api_key().ok_or("HYPIXEL_API_KEY is not set.")?,
     };
     let url = format!("{}/skyblock/profiles?uuid={uuid}", inner.base);
     let data: Option<ProfilesResp> = get_json(&inner.client, &url, &[("API-Key", key.as_str())]).await?;

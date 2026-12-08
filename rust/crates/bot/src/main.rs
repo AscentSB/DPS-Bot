@@ -2,6 +2,7 @@
 //! Module owners: embed, command, session = agent "bot-view"; transport, gateway, interactions, usage, check_env and
 //! this file = agent "bot-transport"; dps, engine = agent "bot-flow".
 
+mod apikey;
 mod channels;
 mod check_env;
 mod cli;
@@ -55,6 +56,7 @@ async fn route(i: Interaction) {
     match i.command_name.as_deref() {
         Some("dps") => dps_handle(i).await,
         Some("dps-channel") => channels::handle_command(channels::global(), i).await,
+        Some("apikey") => apikey::handle(i).await,
         _ => {}
     }
 }
@@ -74,8 +76,8 @@ fn start_background() {
 async fn run_bot() -> i32 {
     let _ = dotenvy::from_filename(".env");
     let env = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
-    if env("HYPIXEL_API_KEY").is_none() {
-        eprintln!("HYPIXEL_API_KEY is missing from .env: /dps cannot read profiles until it is set.");
+    if !apikey::load_saved() && env("HYPIXEL_API_KEY").is_none() {
+        eprintln!("HYPIXEL_API_KEY is missing from .env: /dps cannot read profiles until it is set (or /apikey sets one).");
     }
     let rest = Rest::new(Rest::default_client());
     let port = std::env::var("INTERACTIONS_PORT").ok().and_then(|p| p.trim().parse::<f64>().ok()).filter(|p| *p != 0.0 && p.is_finite());
