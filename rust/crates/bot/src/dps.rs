@@ -13,6 +13,7 @@ use dps_core::{Class, FloorMode, Mode, Target};
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
 
+use crate::channels::{wrong_channel_reply, ChannelStore};
 use crate::embed::{build_embed, buttons, escape_markdown};
 use crate::engine::{Engine, EngineError, PlanError};
 use crate::session::*;
@@ -35,6 +36,7 @@ type Entry = Arc<Mutex<Live>>;
 pub struct Flow {
     engine: Arc<dyn Engine>,
     usage: UsageCounter,
+    channels: ChannelStore,
     bot_token: Option<String>,
     inactivity: std::time::Duration,
     cooldowns: Mutex<HashMap<String, Instant>>,
@@ -79,14 +81,20 @@ fn job_of(s: &Session, upgrade_mode: UpgradeMode, menu: &str, limit: Option<usiz
 }
 
 impl Flow {
-    pub fn new(engine: Arc<dyn Engine>, usage: UsageCounter, bot_token: Option<String>, inactivity: std::time::Duration) -> Arc<Flow> {
-        Arc::new(Flow { engine, usage, bot_token, inactivity, cooldowns: Mutex::new(HashMap::new()), sessions: Mutex::new(HashMap::new()) })
+    pub fn new(
+        engine: Arc<dyn Engine>,
+        usage: UsageCounter,
+        channels: ChannelStore,
+        bot_token: Option<String>,
+        inactivity: std::time::Duration,
+    ) -> Arc<Flow> {
+        Arc::new(Flow { engine, usage, channels, bot_token, inactivity, cooldowns: Mutex::new(HashMap::new()), sessions: Mutex::new(HashMap::new()) })
     }
 
-    /// Process-wide setup: the global usage counter, DISCORD_TOKEN for the expiry edit, the 30 s inactivity time.
+    /// Process-wide setup: the global usage counter, channel store, DISCORD_TOKEN for the expiry edit, the 30 s inactivity time.
     pub fn from_env(engine: Arc<dyn Engine>) -> Arc<Flow> {
         let token = std::env::var("DISCORD_TOKEN").ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
-        Flow::new(engine, crate::usage::global().clone(), token, INACTIVITY)
+        Flow::new(engine, crate::usage::global().clone(), crate::channels::global().clone(), token, INACTIVITY)
     }
 
     /// Open sessions (tests).
@@ -107,6 +115,11 @@ impl Flow {
     // -------------------------------------------------------------------------------------------------------------
 
     pub async fn execute(self: &Arc<Self>, i: Interaction) {
+        let access = self.channels.check(i.guild_id.as_deref(), i.channel_id.as_deref()).await;
+        if !access.allowed {
+            let text = wrong_channel_reply(i.guild_id.as_deref(), &access.channels);
+            return log(i.reply(Message::text(text).ephemeral()).await);
+        }
         let now = Instant::now();
         let user = i.user_id.clone().unwrap_or_default();
         let wait = {
@@ -509,21 +522,30 @@ mod tests {
     struct Bench {
         flow: Arc<Flow>,
         engine: Arc<StubEngine>,
+        channels: ChannelStore,
         rest: Rest,
         seen: Seen,
         fail: Arc<Mutex<Vec<String>>>,
+    }
+
+    fn channel_store(tag: &str) -> ChannelStore {
+        let file = std::env::temp_dir().join(format!("dps-flow-channels-{}-{tag}.json", std::process::id()));
+        let _ = std::fs::remove_file(&file);
+        ChannelStore::new(file, std::collections::HashSet::new(), None)
     }
 
     async fn bench(tag: &str, inactivity: Duration, token: Option<&str>) -> Bench {
         let fail = Arc::new(Mutex::new(Vec::new()));
         let (base, seen) = fake_api(fail.clone()).await;
         let engine = Arc::new(StubEngine::new());
-        let flow = Flow::new(engine.clone(), usage_counter(tag), token.map(str::to_string), inactivity);
-        Bench { flow, engine, rest: Rest::with_base(Rest::default_client(), base), seen, fail }
+        let channels = channel_store(tag);
+        channels.enable("g1", "c1").await;
+        let flow = Flow::new(engine.clone(), usage_counter(tag), channels.clone(), token.map(str::to_string), inactivity);
+        Bench { flow, engine, channels, rest: Rest::with_base(Rest::default_client(), base), seen, fail }
     }
 
     fn command_raw(id: &str, token: &str, user: &str, sub: &str, opts: Value) -> Value {
-        json!({ "type": 2, "id": id, "application_id": "app", "token": token, "channel_id": "c1", "member": { "user": { "id": user } },
+        json!({ "type": 2, "id": id, "application_id": "app", "token": token, "guild_id": "g1", "channel_id": "c1", "member": { "user": { "id": user } },
             "data": { "name": "dps", "type": 1, "options": [{ "type": 1, "name": sub, "options": opts }] } })
     }
     fn ign_opts(ign: &str) -> Value {
@@ -563,6 +585,45 @@ mod tests {
     }
 
     // ---- flow checks ported from test/dps.test.js ------------------------------------------------------------
+
+    #[tokio::test]
+    async fn wrong_channel_redirects_ephemerally_without_triggering_cooldown() {
+        let b = bench("wrong-channel", INACTIVITY, None).await;
+        let mut wrong = command_raw("w1", "tw1", "u9", "archer", ign_opts("Ben_MC"));
+        wrong["channel_id"] = json!("c2");
+        let r = b.run(wrong).await.unwrap();
+        assert_eq!(reply_text(&r), "Please use /dps in <#c1>.");
+        assert_eq!(r["data"]["flags"], 64);
+        assert!(b.edits().is_empty());
+
+        // Immediately running in the enabled channel succeeds (no cooldown applied).
+        let ok = b.run(command_raw("w2", "tw2", "u9", "archer", ign_opts("Ben_MC"))).await.unwrap();
+        assert_eq!(ok, json!({ "type": 5 }));
+
+        // Guild with no enabled channels gets the setup hint.
+        let mut other_guild = command_raw("w3", "tw3", "u10", "archer", ign_opts("Ben_MC"));
+        other_guild["guild_id"] = json!("g2");
+        let r = b.run(other_guild).await.unwrap();
+        assert_eq!(
+            reply_text(&r),
+            "/dps is not enabled in any channel on this server yet. A bot admin can enable one with /dps-channel enable."
+        );
+        assert_eq!(r["data"]["flags"], 64);
+
+        // DM redirects to the sole configured guild's enabled channel.
+        let mut dm = command_raw("w4", "tw4", "u11", "archer", ign_opts("Ben_MC"));
+        dm.as_object_mut().unwrap().remove("guild_id");
+        let r = b.run(dm).await.unwrap();
+        assert_eq!(reply_text(&r), "Please use /dps in <#c1>.");
+        assert_eq!(r["data"]["flags"], 64);
+
+        // Multiple enabled channels format nicely.
+        b.channels.enable("g1", "c3").await;
+        let mut wrong2 = command_raw("w5", "tw5", "u12", "archer", ign_opts("Ben_MC"));
+        wrong2["channel_id"] = json!("c9");
+        let r = b.run(wrong2).await.unwrap();
+        assert_eq!(reply_text(&r), "Please use /dps in <#c1> or <#c3>.");
+    }
 
     #[tokio::test]
     async fn per_user_cooldown_of_10_seconds() {
@@ -671,7 +732,7 @@ mod tests {
         let first = open(&b, "c1", "1").await;
         let all: Vec<String> = first["components"].as_array().unwrap().iter().flat_map(|r| r["components"].as_array().unwrap().iter().map(|c| c["custom_id"].as_str().unwrap().to_string())).collect();
         assert!(all.iter().any(|c| c == "dps:c1:chest"));
-        b.run(json!({ "type": 2, "id": "c2", "application_id": "app", "token": "tok-c2", "channel_id": "c1", "member": { "user": { "id": "2" } },
+        b.run(json!({ "type": 2, "id": "c2", "application_id": "app", "token": "tok-c2", "guild_id": "g1", "channel_id": "c1", "member": { "user": { "id": "2" } },
             "data": { "name": "dps", "type": 1, "options": [{ "type": 1, "name": "mage", "options": ign_opts("Ben_MC") }] } })).await;
         let seen = b.edits();
         let mage = &seen.iter().rev().find(|e| e.1.contains("tok-c2")).unwrap().3;

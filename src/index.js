@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { Client, Events, GatewayIntentBits } from 'discord.js';
 import * as dps from './commands/dps.js';
+import * as dpsChannel from './commands/dpsChannel.js';
 import { startWorker } from './worker/client.js';
 import { createInteractionServer } from './http/interactions.js';
 import { startPriceRefresh } from './api/prices.js';
@@ -8,8 +9,9 @@ import { getItemsResource } from './api/hypixel.js';
 
 async function route(interaction) {
   if (interaction.isButton() && interaction.customId.startsWith('dps:')) return dps.handleButton(interaction);
-  if (!interaction.isChatInputCommand() || interaction.commandName !== dps.data.name) return;
-  await dps.execute(interaction);
+  if (!interaction.isChatInputCommand()) return;
+  if (interaction.commandName === dps.data.name) return dps.execute(interaction);
+  if (interaction.commandName === dpsChannel.data.name) return dpsChannel.execute(interaction);
 }
 
 if (!process.env.HYPIXEL_API_KEY?.trim()) console.warn('HYPIXEL_API_KEY is missing from .env: /dps cannot read profiles until it is set.');

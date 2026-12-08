@@ -6,6 +6,7 @@ import { skeletonMasterChestRule } from '../calc/upgrades.js';
 import { runInWorker, PlanTimeoutError, PlanCancelledError } from '../worker/client.js';
 import { pricesReady } from '../api/prices.js';
 import { usage } from '../lib/usage.js';
+import { channels, wrongChannelReply } from '../lib/channels.js';
 import { formatCoins } from '../lib/format.js';
 
 // A /dps message goes inactive after this long without a button press (its buttons are removed, its data freed and
@@ -218,7 +219,11 @@ function hypixelError(err) {
   return 'Could not reach the Hypixel API. Try again in a minute.';
 }
 
-export async function execute(interaction) {
+export async function execute(interaction, { channelStore = channels } = {}) {
+  const access = await channelStore.check(interaction.guildId, interaction.channelId);
+  if (!access.allowed) {
+    return interaction.reply({ content: wrongChannelReply(interaction.guildId, access.channels), ephemeral: true });
+  }
   const now = Date.now();
   for (const [user, at] of lastRun) if (now - at >= COOLDOWN_MS) lastRun.delete(user);
   const last = lastRun.get(interaction.user.id);

@@ -186,11 +186,11 @@ pub async fn deploy() -> i32 {
         Some(g) => format!("https://discord.com/api/v10/applications/{client_id}/guilds/{g}/commands"),
         None => format!("https://discord.com/api/v10/applications/{client_id}/commands"),
     };
-    let body = serde_json::Value::Array(vec![crate::command::registration()]);
+    let body = crate::command::all_registrations();
     let client = dps_skyblock::http::new_client();
     match client.put(&url).header("Authorization", format!("Bot {}", token.trim())).json(&body).send().await {
         Ok(r) if r.status().is_success() => {
-            println!("Registered /dps {}.", guild.map(|g| format!("in guild {g}")).unwrap_or_else(|| "globally".into()));
+            println!("Registered /dps and /dps-channel {}.", guild.map(|g| format!("in guild {g}")).unwrap_or_else(|| "globally".into()));
             0
         }
         Ok(r) => {

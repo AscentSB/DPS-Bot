@@ -42,6 +42,8 @@ export function adaptInteraction(raw, respond, fetchImpl = fetch) {
   return {
     id: raw.id,
     user: raw.member?.user ?? raw.user,
+    guildId: raw.guild_id ?? null,
+    channelId: raw.channel_id ?? raw.channel?.id ?? null,
     commandName: raw.data?.name,
     customId: raw.data?.custom_id,
     isButton: () => raw.type === TYPE.COMPONENT && raw.data?.component_type === 2,
@@ -52,6 +54,10 @@ export function adaptInteraction(raw, respond, fetchImpl = fetch) {
         const value = opts.find((o) => o.name === name)?.value;
         if (value == null && required) throw new Error(`Missing option ${name}`);
         return value ?? null;
+      },
+      getChannel: (name) => {
+        const id = opts.find((o) => o.name === name)?.value;
+        return id ? { id: String(id) } : null;
       },
     },
     reply: async (payload) => respond({ type: CALLBACK.MESSAGE, data: message(payload) }),

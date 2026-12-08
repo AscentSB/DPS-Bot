@@ -1,27 +1,83 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { execute } from '../src/commands/dps.js';
+import { createChannelStore } from '../src/lib/channels.js';
 
-const fakeInteraction = (userId, replies, ign = '@everyone') => ({
+async function makeChannelStore(enabled = [['g1', 'c1']]) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dps-channels-'));
+  const store = createChannelStore({ file: path.join(dir, 'channels.json'), admins: ['admin1'], defaultGuildId: null });
+  for (const [g, c] of enabled) await store.enable(g, c);
+  await store.flush();
+  return { store, cleanup: () => fs.rm(dir, { recursive: true, force: true }) };
+}
+
+const fakeInteraction = (userId, replies, ign = '@everyone', { guildId = 'g1', channelId = 'c1' } = {}) => ({
   user: { id: userId },
+  guildId,
+  channelId,
   options: { getSubcommand: () => 'archer', getString: (name) => (name === 'ign' ? ign : null) },
-  reply: async (msg) => replies.push(msg.content),
+  reply: async (msg) => replies.push(msg),
+});
+
+test('/dps redirects ephemerally outside enabled channels without triggering cooldown', async () => {
+  const { store, cleanup } = await makeChannelStore([['g1', 'c1']]);
+  try {
+    const replies = [];
+    await execute(fakeInteraction('u0', replies, 'p3wr', { guildId: 'g1', channelId: 'c2' }), { channelStore: store });
+    assert.deepEqual(replies[0], { content: 'Please use /dps in <#c1>.', ephemeral: true });
+
+    // Immediately running in the enabled channel is not on cooldown.
+    await execute(fakeInteraction('u0', replies, '@everyone', { guildId: 'g1', channelId: 'c1' }), { channelStore: store });
+    assert.match(replies[1].content, /not a valid Minecraft username/);
+
+    // Server with no enabled channels gets the setup hint.
+    await execute(fakeInteraction('u0b', replies, 'p3wr', { guildId: 'g2', channelId: 'c9' }), { channelStore: store });
+    assert.deepEqual(replies[2], {
+      content: '/dps is not enabled in any channel on this server yet. A bot admin can enable one with /dps-channel enable.',
+      ephemeral: true,
+    });
+
+    // DM redirects to the sole configured guild's enabled channel.
+    await execute(fakeInteraction('u0c', replies, 'p3wr', { guildId: null, channelId: 'dm' }), { channelStore: store });
+    assert.deepEqual(replies[3], { content: 'Please use /dps in <#c1>.', ephemeral: true });
+
+    // Multiple enabled channels are linked cleanly.
+    await store.enable('g1', 'c3');
+    await execute(fakeInteraction('u0d', replies, 'p3wr', { guildId: 'g1', channelId: 'c9' }), { channelStore: store });
+    assert.deepEqual(replies[4], { content: 'Please use /dps in <#c1> or <#c3>.', ephemeral: true });
+    await store.flush();
+  } finally {
+    await cleanup();
+  }
 });
 
 test('/dps has a 10 second per-user cooldown', async () => {
-  const replies = [];
-  await execute(fakeInteraction('u1', replies));
-  await execute(fakeInteraction('u1', replies));
-  await execute(fakeInteraction('u2', replies));
-  assert.match(replies[0], /not a valid Minecraft username/);
-  assert.match(replies[1], /wait 10s/);
-  assert.match(replies[2], /not a valid Minecraft username/);
+  const { store, cleanup } = await makeChannelStore();
+  try {
+    const replies = [];
+    await execute(fakeInteraction('u1', replies), { channelStore: store });
+    await execute(fakeInteraction('u1', replies), { channelStore: store });
+    await execute(fakeInteraction('u2', replies), { channelStore: store });
+    assert.match(replies[0].content, /not a valid Minecraft username/);
+    assert.match(replies[1].content, /wait 10s/);
+    assert.match(replies[2].content, /not a valid Minecraft username/);
+  } finally {
+    await cleanup();
+  }
 });
 
 test('/dps answers right away while prices are still loading', async () => {
-  const replies = [];
-  await execute(fakeInteraction('u3', replies, 'p3wr'));
-  assert.match(replies[0], /Prices are still loading/);
+  const { store, cleanup } = await makeChannelStore();
+  try {
+    const replies = [];
+    await execute(fakeInteraction('u3', replies, 'p3wr'), { channelStore: store });
+    assert.match(replies[0].content, /Prices are still loading/);
+  } finally {
+    await cleanup();
+  }
 });
 
 test('/dps sessions go inactive after INACTIVITY_MS: buttons removed, data freed, timers independent, clicks reset', async (t) => {

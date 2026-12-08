@@ -34,8 +34,11 @@ test('HTTP interactions: commands read options, defer, then edit the original re
   const done = new Promise((resolve) => {
     seen = async (i) => {
       assert.equal(i.isChatInputCommand(), true);
+      assert.equal(i.guildId, 'g1');
+      assert.equal(i.channelId, 'c1');
       assert.equal(i.options.getSubcommand(), 'mage');
       assert.equal(i.options.getString('ign', true), 'p3wr');
+      assert.deepEqual(i.options.getChannel('channel'), { id: 'c2' });
       assert.equal(i.user.id, 'u1');
       await i.deferReply();
       await i.editReply('done @everyone');
@@ -43,7 +46,7 @@ test('HTTP interactions: commands read options, defer, then edit the original re
     };
   });
   await withServer((i) => seen(i), async (url) => {
-    const res = await post(url, { type: 2, id: 'i1', application_id: 'app', token: 'tok', member: { user: { id: 'u1' } }, data: { name: 'dps', type: 1, options: [{ type: 1, name: 'mage', options: [{ name: 'ign', value: 'p3wr' }] }] } });
+    const res = await post(url, { type: 2, id: 'i1', application_id: 'app', token: 'tok', guild_id: 'g1', channel_id: 'c1', member: { user: { id: 'u1' } }, data: { name: 'dps', type: 1, options: [{ type: 1, name: 'mage', options: [{ name: 'ign', value: 'p3wr' }, { name: 'channel', type: 7, value: 'c2' }] }] } });
     assert.deepEqual(await res.json(), { type: 5 });
     await done;
   }, fakeFetch);

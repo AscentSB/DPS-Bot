@@ -14,6 +14,7 @@ Discord bot (`/dps archer|berserker|mage`) for Hypixel SkyBlock M7. It reads a p
 ## Layout
 
 - `src/commands/dps.js`: slash command, buttons, sessions (30s inactivity), run counter (`src/lib/usage.js`, DMs the owner at each new digit).
+- `src/commands/dpsChannel.js` & `src/lib/channels.js` (Rust: `rust/crates/bot/src/channels.rs`): `/dps-channel enable|disable|list` admin-whitelisted (`ADMIN_IDS`, `OWNER_ID`) channel gating persisted in `channels.json` (`CHANNELS_FILE`); `/dps` outside an enabled channel replies ephemerally with `<#channel_id>` links before cooldown.
 - `src/calc/stats.js`: damage model (`evaluate`), pets, Legion, SA cloak, Dungeon potion and Jellyfish.
 - `src/calc/formulas.js`: hit formulas (`archerDamage`, `berserkerDamage`, Mage).
 - `src/calc/upgrades.js`: candidates (`availableUpgrades`), scoring, greedy planner (`planUpgrades`), profile upgrades (`profileUpgrades`).

@@ -53,6 +53,34 @@ pub fn registration() -> Value {
     })
 }
 
+/// The JSON body for registering the /dps-channel admin command.
+pub fn channel_registration() -> Value {
+    let channel_opt = |description: &str| {
+        json!({
+            "type": 7,
+            "name": "channel",
+            "description": description,
+            "required": false,
+            "channel_types": [0, 5, 11, 12],
+        })
+    };
+    json!({
+        "name": "dps-channel",
+        "description": "Manage channels where /dps is enabled (bot admins only)",
+        "type": 1,
+        "options": [
+            {"type": 1, "name": "enable", "description": "Enable /dps in a channel", "options": [channel_opt("Channel to enable (default: this channel)")]},
+            {"type": 1, "name": "disable", "description": "Disable /dps in a channel", "options": [channel_opt("Channel to disable (default: this channel)")]},
+            {"type": 1, "name": "list", "description": "List channels where /dps is enabled in this server", "options": []},
+        ],
+    })
+}
+
+/// All slash commands registered by `deploy`.
+pub fn all_registrations() -> Value {
+    json!([registration(), channel_registration()])
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

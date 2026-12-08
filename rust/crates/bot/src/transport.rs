@@ -127,6 +127,7 @@ pub struct Interaction {
     pub command_name: Option<String>,
     pub subcommand: Option<String>,
     pub custom_id: Option<String>,
+    pub guild_id: Option<String>,
     pub channel_id: Option<String>,
     /// The message a button sits on.
     pub message_id: Option<String>,
@@ -176,6 +177,7 @@ impl Interaction {
             command_name: str_of(&data["name"]),
             subcommand: sub.and_then(|s| str_of(&s["name"])),
             custom_id: str_of(&data["custom_id"]),
+            guild_id: str_of(&raw["guild_id"]),
             channel_id: str_of(&raw["channel_id"]).or_else(|| str_of(&raw["channel"]["id"])),
             message_id: str_of(&raw["message"]["id"]),
             is_button: kind == TYPE_COMPONENT && data["component_type"].as_u64() == Some(2),

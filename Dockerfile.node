@@ -2,7 +2,8 @@
 FROM node:22-alpine
 
 ENV NODE_ENV=production \
-    USAGE_FILE=/app/data/usage.json
+    USAGE_FILE=/app/data/usage.json \
+    CHANNELS_FILE=/app/data/channels.json
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -11,7 +12,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY src ./src
 COPY scripts ./scripts
 
-# usage.json (the /dps run counter) lives in /app/data; mount a volume there to keep it across restarts.
+# usage.json (the /dps run counter) and channels.json (enabled /dps channels) live in /app/data; mount a volume there to keep them across restarts.
 RUN mkdir -p /app/data && chown node:node /app/data
 VOLUME /app/data
 USER node

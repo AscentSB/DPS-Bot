@@ -2,6 +2,7 @@
 //! Module owners: embed, command, session = agent "bot-view"; transport, gateway, interactions, usage, check_env and
 //! this file = agent "bot-transport"; dps, engine = agent "bot-flow".
 
+mod channels;
 mod check_env;
 mod cli;
 mod command;
@@ -48,10 +49,14 @@ async fn route(i: Interaction) {
     if i.is_button && i.custom_id.as_deref().is_some_and(|c| c.starts_with("dps:")) {
         return dps_handle(i).await;
     }
-    if !i.is_chat_input || i.command_name.as_deref() != Some("dps") {
+    if !i.is_chat_input {
         return;
     }
-    dps_handle(i).await
+    match i.command_name.as_deref() {
+        Some("dps") => dps_handle(i).await,
+        Some("dps-channel") => channels::handle_command(channels::global(), i).await,
+        _ => {}
+    }
 }
 
 fn handler() -> Handler {
@@ -114,6 +119,7 @@ async fn run_bot() -> i32 {
         }
     };
     usage::global().flush().await;
+    channels::global().flush().await;
     code
 }
 

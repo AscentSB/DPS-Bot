@@ -37,10 +37,11 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 1000 --create-home --home-dir /app dps \
  && mkdir -p /app/data && chown dps:dps /app/data
-ENV USAGE_FILE=/app/data/usage.json
+ENV USAGE_FILE=/app/data/usage.json \
+    CHANNELS_FILE=/app/data/channels.json
 WORKDIR /app
 COPY --from=build /dps-bot /usr/local/bin/dps-bot
-# usage.json (the /dps run counter) lives in /app/data; mount a volume there to keep it across restarts.
+# usage.json (the /dps run counter) and channels.json (enabled /dps channels) live in /app/data; mount a volume there to keep them across restarts.
 VOLUME /app/data
 USER dps
 
