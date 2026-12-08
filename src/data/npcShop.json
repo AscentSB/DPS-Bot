@@ -861,9 +861,27 @@
    ]
   }
  ],
+ "BEGINNER_AGRONOMY_SACK": [
+  {
+   "npc": "Farm Merchant",
+   "coins": 250
+  }
+ ],
  "BEGINNER_COMBAT_SACK": [
   {
    "npc": "Combat Merchant",
+   "coins": 250
+  }
+ ],
+ "BEGINNER_FISHING_SACK": [
+  {
+   "npc": "Fishing Merchant",
+   "coins": 250
+  }
+ ],
+ "BEGINNER_FORAGING_SACK": [
+  {
+   "npc": "Lumber Merchant",
    "coins": 250
   }
  ],
@@ -876,6 +894,10 @@
  "BEGINNER_MINING_SACK": [
   {
    "npc": "Mine Merchant",
+   "coins": 250
+  },
+  {
+   "npc": "Thomas Pickson Jr.",
    "coins": 250
   }
  ],
@@ -1065,6 +1087,18 @@
    ]
   }
  ],
+ "BLADE_OIL": [
+  {
+   "npc": "Smithmonger",
+   "coins": 0,
+   "items": [
+    {
+     "id": "TRADE_TOKEN",
+     "qty": 64
+    }
+   ]
+  }
+ ],
  "BLAZE_GENERATOR_12": [
   {
    "npc": "Hilda",
@@ -1126,7 +1160,13 @@
  "BLESSED_FRUIT": [
   {
    "npc": "Smithmonger",
-   "coins": 1000000
+   "coins": 0,
+   "items": [
+    {
+     "id": "TRADE_TOKEN",
+     "qty": 16
+    }
+   ]
   }
  ],
  "BLOCK_ZAPPER": [
@@ -1384,11 +1424,27 @@
  "BROWN_MUSHROOM": [
   {
    "npc": "Farm Merchant",
-   "coins": 12
+   "coins": 25
   },
   {
    "npc": "Windmill Operator",
    "coins": 12
+  }
+ ],
+ "BUCKET_OF_FROGSPAWN": [
+  {
+   "npc": "The Lotus Eater",
+   "coins": 0,
+   "items": [
+    {
+     "id": "LOTUS_DIAMOND",
+     "qty": 1
+    },
+    {
+     "id": "CONDENSED_WATER_LILY",
+     "qty": 8
+    }
+   ]
   }
  ],
  "BUILDERS_RULER": [
@@ -1418,7 +1474,7 @@
  "CACTUS": [
   {
    "npc": "Farm Merchant",
-   "coins": 10
+   "coins": 15
   },
   {
    "npc": "Windmill Operator",
@@ -1672,7 +1728,7 @@
  "CARROT_ITEM": [
   {
    "npc": "Farm Merchant",
-   "coins": 2.3333333333333335
+   "coins": 10
   },
   {
    "npc": "Windmill Operator",
@@ -2015,6 +2071,18 @@
    ]
   }
  ],
+ "COPPER_INGOT": [
+  {
+   "npc": "Thomas Pickson Jr.",
+   "coins": 1
+  }
+ ],
+ "COPPER_PICKAXE": [
+  {
+   "npc": "Thomas Pickson Jr.",
+   "coins": 20
+  }
+ ],
  "COPPER_RING": [
   {
    "npc": "SkyMart",
@@ -2282,13 +2350,7 @@
  "DIRT-2": [
   {
    "npc": "Lumber Merchant",
-   "coins": 25
-  }
- ],
- "DIRT_BOTTLE": [
-  {
-   "npc": "Smithmonger",
-   "coins": 100000
+   "coins": 10
   }
  ],
  "DISINFESTOR_GLOVES": [
@@ -2489,6 +2551,12 @@
    "coins": 24999999
   }
  ],
+ "EMERALD": [
+  {
+   "npc": "Librarian Lynn",
+   "coins": 12
+  }
+ ],
  "EMERALD_GENERATOR_12": [
   {
    "npc": "Bulvar",
@@ -2548,7 +2616,7 @@
  "ENCHANTED_BONE_MEAL": [
   {
    "npc": "Farm Merchant",
-   "coins": 6
+   "coins": 2
   },
   {
    "npc": "Windmill Operator",
@@ -2575,6 +2643,12 @@
   {
    "npc": "Carpenter",
    "coins": 10000
+  }
+ ],
+ "ENCHANTMENT_TABLE": [
+  {
+   "npc": "Cultist Callum",
+   "coins": 256
   }
  ],
  "ENDER_STONE": [
@@ -2652,6 +2726,10 @@
   }
  ],
  "EXP_BOTTLE": [
+  {
+   "npc": "Cultist Callum",
+   "coins": 30
+  },
   {
    "npc": "Librarian",
    "coins": 30
@@ -3181,18 +3259,6 @@
    ]
   }
  ],
- "GENERATOR_UPGRADE_STONE_LILY_PAD_12": [
-  {
-   "npc": "The Lotus Eater",
-   "coins": 0,
-   "items": [
-    {
-     "id": "LOTUS_DIAMOND",
-     "qty": 1
-    }
-   ]
-  }
- ],
  "GENERATOR_UPGRADE_STONE_OAK_12": [
   {
    "npc": "Ant",
@@ -3225,6 +3291,18 @@
     {
      "id": "ENCHANTED_SPRUCE_LOG",
      "qty": 1024
+    }
+   ]
+  }
+ ],
+ "GENERATOR_UPGRADE_STONE_SVEN_12": [
+  {
+   "npc": "Bartender",
+   "coins": 2000000,
+   "items": [
+    {
+     "id": "GOLDEN_TOOTH",
+     "qty": 64
     }
    ]
   }
@@ -3285,6 +3363,12 @@
    "coins": 200
   }
  ],
+ "GIANT_ANDESITE_CHUNK": [
+  {
+   "npc": "Old Man Duke",
+   "coins": 5000000
+  }
+ ],
  "GIANT_CLEAVER": [
   {
    "npc": "Ophelia",
@@ -3295,6 +3379,28 @@
      "qty": 1
     }
    ]
+  }
+ ],
+ "GIANT_COPPER_ENGINE": [
+  {
+   "npc": "Golemsmith Gertrude",
+   "coins": 0,
+   "items": [
+    {
+     "id": "GOLEMHEART",
+     "qty": 16
+    },
+    {
+     "id": "ENCHANTED_COPPER_INGOT",
+     "qty": 32
+    }
+   ]
+  }
+ ],
+ "GIANT_DOLPHIN_CHARM": [
+  {
+   "npc": "Angler Marvin",
+   "coins": 100000
   }
  ],
  "GIANT_FROG_TREAT": [
@@ -3313,6 +3419,22 @@
   {
    "npc": "Bea",
    "coins": 500000
+  }
+ ],
+ "GIANT_IRON_ENGINE": [
+  {
+   "npc": "Golemsmith Gertrude",
+   "coins": 0,
+   "items": [
+    {
+     "id": "GOLEMHEART",
+     "qty": 16
+    },
+    {
+     "id": "ENCHANTED_IRON",
+     "qty": 32
+    }
+   ]
   }
  ],
  "GIANT_PIG_EAR": [
@@ -3473,6 +3595,12 @@
      "qty": 1500
     }
    ]
+  }
+ ],
+ "GOLDEN_APPLE": [
+  {
+   "npc": "Thomas Pickson Jr.",
+   "coins": 50
   }
  ],
  "GOLDEN_BOUNTY": [
@@ -3639,7 +3767,7 @@
    "coins": 5.5
   },
   {
-   "npc": "Mine Merchant",
+   "npc": "Thomas Pickson Jr.",
    "coins": 6
   }
  ],
@@ -3677,16 +3805,6 @@
   {
    "npc": "Gold Forger",
    "coins": 10
-  },
-  {
-   "npc": "Mine Merchant",
-   "coins": 0,
-   "items": [
-    {
-     "id": "GOLD_INGOT",
-     "qty": 3
-    }
-   ]
   }
  ],
  "GOLD_PLATE": [
@@ -3761,6 +3879,54 @@
    ]
   }
  ],
+ "GOLEMHEART": [
+  {
+   "npc": "Golemsmith Gertrude",
+   "coins": 0,
+   "items": [
+    {
+     "id": "GOLEMHEART_CHAMBER",
+     "qty": 9
+    }
+   ]
+  }
+ ],
+ "GOLEM_HAT": [
+  {
+   "npc": "Golemsmith Gertrude",
+   "coins": 0,
+   "items": [
+    {
+     "id": "GOLEMHEART",
+     "qty": 1
+    },
+    {
+     "id": "ENCHANTED_IRON",
+     "qty": 5
+    },
+    {
+     "id": "ENCHANTED_COPPER_INGOT",
+     "qty": 5
+    },
+    {
+     "id": "ENCHANTED_GOLD",
+     "qty": 5
+    }
+   ]
+  }
+ ],
+ "GORDIAN_KNOT": [
+  {
+   "npc": "Smithmonger",
+   "coins": 0,
+   "items": [
+    {
+     "id": "TRADE_TOKEN",
+     "qty": 64
+    }
+   ]
+  }
+ ],
  "GRANDMAS_KNITTING_NEEDLE": [
   {
    "npc": "Sun Gecko Essence Shop (Rift)",
@@ -3780,10 +3946,6 @@
   }
  ],
  "GRAVEL": [
-  {
-   "npc": "Mine Merchant",
-   "coins": 6
-  },
   {
    "npc": "Pat",
    "coins": 4.333333333333333
@@ -4430,11 +4592,17 @@
  "INK_SACK-3": [
   {
    "npc": "Farm Merchant",
-   "coins": 7
+   "coins": 4.5
   },
   {
    "npc": "Windmill Operator",
    "coins": 7
+  }
+ ],
+ "INK_SACK-4": [
+  {
+   "npc": "Cultist Callum",
+   "coins": 1
   }
  ],
  "INTIMIDATION_ARTIFACT": [
@@ -4515,8 +4683,8 @@
    "coins": 5.5
   },
   {
-   "npc": "Mine Merchant",
-   "coins": 5.5
+   "npc": "Thomas Pickson Jr.",
+   "coins": 5
   }
  ],
  "IRON_LEGGINGS": [
@@ -4529,6 +4697,10 @@
   {
    "npc": "Iron Forger",
    "coins": 60
+  },
+  {
+   "npc": "Thomas Pickson Jr.",
+   "coins": 25
   }
  ],
  "IRON_PLATE": [
@@ -5047,6 +5219,20 @@
  ],
  "LANTERN": [
   {
+   "npc": "Golemsmith Gertrude",
+   "coins": 0,
+   "items": [
+    {
+     "id": "GOLEMHEART",
+     "qty": 4
+    },
+    {
+     "id": "ENCHANTED_COPPER_INGOT",
+     "qty": 64
+    }
+   ]
+  },
+  {
    "npc": "Lumina",
    "coins": 10000
   }
@@ -5065,6 +5251,34 @@
      "qty": 1
     }
    ]
+  }
+ ],
+ "LARGE_ANDESITE_CHUNK": [
+  {
+   "npc": "Old Man Duke",
+   "coins": 500000
+  }
+ ],
+ "LARGE_COPPER_ENGINE": [
+  {
+   "npc": "Golemsmith Gertrude",
+   "coins": 0,
+   "items": [
+    {
+     "id": "GOLEMHEART",
+     "qty": 8
+    },
+    {
+     "id": "ENCHANTED_COPPER_INGOT",
+     "qty": 16
+    }
+   ]
+  }
+ ],
+ "LARGE_DOLPHIN_CHARM": [
+  {
+   "npc": "Angler Marvin",
+   "coins": 50000
   }
  ],
  "LARGE_DUNGEON_SACK": [
@@ -5095,6 +5309,22 @@
   {
    "npc": "Bea",
    "coins": 50000
+  }
+ ],
+ "LARGE_IRON_ENGINE": [
+  {
+   "npc": "Golemsmith Gertrude",
+   "coins": 0,
+   "items": [
+    {
+     "id": "GOLEMHEART",
+     "qty": 8
+    },
+    {
+     "id": "ENCHANTED_IRON",
+     "qty": 16
+    }
+   ]
   }
  ],
  "LARGE_PIG_EAR": [
@@ -5206,37 +5436,37 @@
  "LOG": [
   {
    "npc": "Lumber Merchant",
-   "coins": 25
+   "coins": 5
   }
  ],
  "LOG-1": [
   {
    "npc": "Lumber Merchant",
-   "coins": 25
+   "coins": 5
   }
  ],
  "LOG-2": [
   {
    "npc": "Lumber Merchant",
-   "coins": 25
+   "coins": 5
   }
  ],
  "LOG-3": [
   {
    "npc": "Lumber Merchant",
-   "coins": 25
+   "coins": 5
   }
  ],
  "LOG_2": [
   {
    "npc": "Lumber Merchant",
-   "coins": 25
+   "coins": 5
   }
  ],
  "LOG_2-1": [
   {
    "npc": "Lumber Merchant",
-   "coins": 25
+   "coins": 5
   }
  ],
  "LOTUS_ATOLL_TRAVEL_SCROLL": [
@@ -5399,6 +5629,12 @@
    ]
   }
  ],
+ "MASSIVE_DOLPHIN_CHARM": [
+  {
+   "npc": "Angler Marvin",
+   "coins": 250000
+  }
+ ],
  "MASTER_THESIS": [
   {
    "npc": "Researcher Ribery",
@@ -5429,6 +5665,34 @@
    ]
   }
  ],
+ "MEDIUM_ANDESITE_CHUNK": [
+  {
+   "npc": "Old Man Duke",
+   "coins": 50000
+  }
+ ],
+ "MEDIUM_COPPER_ENGINE": [
+  {
+   "npc": "Golemsmith Gertrude",
+   "coins": 0,
+   "items": [
+    {
+     "id": "GOLEMHEART",
+     "qty": 4
+    },
+    {
+     "id": "ENCHANTED_COPPER_INGOT",
+     "qty": 8
+    }
+   ]
+  }
+ ],
+ "MEDIUM_DOLPHIN_CHARM": [
+  {
+   "npc": "Angler Marvin",
+   "coins": 25000
+  }
+ ],
  "MEDIUM_FROG_TREAT": [
   {
    "npc": "Agatha",
@@ -5445,6 +5709,22 @@
   {
    "npc": "Bea",
    "coins": 5000
+  }
+ ],
+ "MEDIUM_IRON_ENGINE": [
+  {
+   "npc": "Golemsmith Gertrude",
+   "coins": 0,
+   "items": [
+    {
+     "id": "GOLEMHEART",
+     "qty": 4
+    },
+    {
+     "id": "ENCHANTED_IRON",
+     "qty": 8
+    }
+   ]
   }
  ],
  "MEDIUM_PIG_EAR": [
@@ -5530,7 +5810,7 @@
  "MELON": [
   {
    "npc": "Farm Merchant",
-   "coins": 2
+   "coins": 4
   },
   {
    "npc": "Windmill Operator",
@@ -5653,12 +5933,6 @@
    ]
   }
  ],
- "MINE_TALISMAN": [
-  {
-   "npc": "Combat Merchant",
-   "coins": 2500
-  }
- ],
  "MINING_OFF_CAMERA": [
   {
    "npc": "Gemma",
@@ -5749,12 +6023,6 @@
      "qty": 15
     }
    ]
-  }
- ],
- "MOIL_LOG": [
-  {
-   "npc": "Smithmonger",
-   "coins": 50000
   }
  ],
  "MOODY_GRAPPLESHOT": [
@@ -6055,7 +6323,7 @@
  ],
  "ONYX": [
   {
-   "npc": "Mine Merchant",
+   "npc": "Thomas Pickson Jr.",
    "coins": 100
   }
  ],
@@ -6340,31 +6608,37 @@
  "PET_ITEM_ALL_SKILLS_BOOST_COMMON": [
   {
    "npc": "Zog",
-   "coins": 50000
+   "coins": 1000
   }
  ],
  "PET_ITEM_BIG_TEETH_COMMON": [
   {
    "npc": "Zog",
-   "coins": 750000
+   "coins": 100000
   }
  ],
  "PET_ITEM_BUBBLEGUM": [
   {
    "npc": "Zog",
-   "coins": 5000000
+   "coins": 1000000
   }
  ],
  "PET_ITEM_COMBAT_SKILL_BOOST_COMMON": [
   {
    "npc": "Zog",
-   "coins": 60000
+   "coins": 1000
+  }
+ ],
+ "PET_ITEM_COMBAT_SKILL_BOOST_UNCOMMON": [
+  {
+   "npc": "Zog",
+   "coins": 250000
   }
  ],
  "PET_ITEM_FARMING_SKILL_BOOST_COMMON": [
   {
    "npc": "Zog",
-   "coins": 60000
+   "coins": 1000
   }
  ],
  "PET_ITEM_FARMING_SKILL_BOOST_EPIC": [
@@ -6373,52 +6647,40 @@
    "coins": 1500000
   }
  ],
- "PET_ITEM_FARMING_SKILL_BOOST_RARE": [
-  {
-   "npc": "Zog",
-   "coins": 500000
-  }
- ],
  "PET_ITEM_FISHING_SKILL_BOOST_COMMON": [
   {
    "npc": "Zog",
-   "coins": 60000
+   "coins": 1000
   }
  ],
  "PET_ITEM_FORAGING_SKILL_BOOST_COMMON": [
   {
    "npc": "Zog",
-   "coins": 60000
-  }
- ],
- "PET_ITEM_HARDENED_SCALES_UNCOMMON": [
-  {
-   "npc": "Zog",
-   "coins": 1000000
+   "coins": 1000
   }
  ],
  "PET_ITEM_IRON_CLAWS_COMMON": [
   {
    "npc": "Zog",
-   "coins": 750000
+   "coins": 100000
   }
  ],
  "PET_ITEM_MINING_SKILL_BOOST_COMMON": [
   {
    "npc": "Zog",
-   "coins": 60000
+   "coins": 1000
   }
  ],
  "PET_ITEM_MINING_SKILL_BOOST_UNCOMMON": [
   {
-   "npc": "Zog",
-   "coins": 250000
+   "npc": "Thomas Pickson Jr.",
+   "coins": 10000
   }
  ],
  "PET_ITEM_SHARPENED_CLAWS_UNCOMMON": [
   {
    "npc": "Zog",
-   "coins": 1000000
+   "coins": 100000
   }
  ],
  "PHD_GRIMOIRE": [
@@ -6548,7 +6810,7 @@
  "POTATO_ITEM": [
   {
    "npc": "Farm Merchant",
-   "coins": 2.3333333333333335
+   "coins": 10
   },
   {
    "npc": "Windmill Operator",
@@ -6583,12 +6845,6 @@
    "coins": 35
   }
  ],
- "PROMISING_PICKAXE": [
-  {
-   "npc": "Mine Merchant",
-   "coins": 35
-  }
- ],
  "PULPOUS_ORANGE_JUICE": [
   {
    "npc": "Bartender",
@@ -6598,7 +6854,7 @@
  "PUMPKIN": [
   {
    "npc": "Farm Merchant",
-   "coins": 8
+   "coins": 25
   },
   {
    "npc": "Windmill Operator",
@@ -6820,7 +7076,7 @@
  "RED_MUSHROOM": [
   {
    "npc": "Farm Merchant",
-   "coins": 12
+   "coins": 25
   },
   {
    "npc": "Windmill Operator",
@@ -6858,7 +7114,13 @@
  "REFINED_AMBER": [
   {
    "npc": "Smithmonger",
-   "coins": 1000000
+   "coins": 0,
+   "items": [
+    {
+     "id": "TRADE_TOKEN",
+     "qty": 16
+    }
+   ]
   }
  ],
  "REFINED_MITHRIL_PICKAXE": [
@@ -7057,6 +7319,12 @@
    "coins": 12
   }
  ],
+ "ROOKIE_FARMING_AXE": [
+  {
+   "npc": "Farm Merchant",
+   "coins": 10
+  }
+ ],
  "ROOKIE_HOE": [
   {
    "npc": "Farm Merchant",
@@ -7065,12 +7333,6 @@
   {
    "npc": "Windmill Operator",
    "coins": 10
-  }
- ],
- "ROOKIE_PICKAXE": [
-  {
-   "npc": "Mine Merchant",
-   "coins": 12
   }
  ],
  "ROSETTA_BOOTS": [
@@ -7125,6 +7387,12 @@
      "qty": 14000
     }
    ]
+  }
+ ],
+ "RUSTYS_MINECART": [
+  {
+   "npc": "Rusty",
+   "coins": 500
   }
  ],
  "RUSTY_ANCHOR": [
@@ -7251,12 +7519,6 @@
      "qty": 1
     }
    ]
-  }
- ],
- "SCAVENGER_TALISMAN": [
-  {
-   "npc": "Combat Merchant",
-   "coins": 10000
   }
  ],
  "SCORNCLAW_BREW": [
@@ -7735,6 +7997,34 @@
    "coins": 14
   }
  ],
+ "SMALL_ANDESITE_CHUNK": [
+  {
+   "npc": "Old Man Duke",
+   "coins": 5000
+  }
+ ],
+ "SMALL_COPPER_ENGINE": [
+  {
+   "npc": "Golemsmith Gertrude",
+   "coins": 0,
+   "items": [
+    {
+     "id": "GOLEMHEART",
+     "qty": 2
+    },
+    {
+     "id": "COPPER_INGOT",
+     "qty": 256
+    }
+   ]
+  }
+ ],
+ "SMALL_DOLPHIN_CHARM": [
+  {
+   "npc": "Angler Marvin",
+   "coins": 10000
+  }
+ ],
  "SMALL_FROG_TREAT": [
   {
    "npc": "Agatha",
@@ -7751,6 +8041,22 @@
   {
    "npc": "Bea",
    "coins": 500
+  }
+ ],
+ "SMALL_IRON_ENGINE": [
+  {
+   "npc": "Golemsmith Gertrude",
+   "coins": 0,
+   "items": [
+    {
+     "id": "GOLEMHEART",
+     "qty": 2
+    },
+    {
+     "id": "IRON_INGOT",
+     "qty": 256
+    }
+   ]
   }
  ],
  "SMALL_PIG_EAR": [
@@ -8429,6 +8735,20 @@
    ]
   }
  ],
+ "STICK": [
+  {
+   "npc": "Lumber Merchant",
+   "coins": 0.625
+  },
+  {
+   "npc": "Mine Merchant",
+   "coins": 1
+  },
+  {
+   "npc": "Thomas Pickson Jr.",
+   "coins": 1
+  }
+ ],
  "STINGY_SINKER": [
   {
    "npc": "Junker Joel",
@@ -8451,6 +8771,16 @@
   {
    "npc": "Ophelia",
    "coins": 80000
+  }
+ ],
+ "STONE_PICKAXE": [
+  {
+   "npc": "Mine Merchant",
+   "coins": 15
+  },
+  {
+   "npc": "Thomas Pickson Jr.",
+   "coins": 15
   }
  ],
  "STONE_PLATE": [
@@ -8486,7 +8816,7 @@
  "SUGAR_CANE": [
   {
    "npc": "Farm Merchant",
-   "coins": 5
+   "coins": 10
   },
   {
    "npc": "Windmill Operator",
@@ -8659,7 +8989,7 @@
  ],
  "TACTICIAN_SWORD": [
   {
-   "npc": "Master Tactician",
+   "npc": "Master Tactician Funk",
    "coins": 35000
   }
  ],
@@ -8868,16 +9198,18 @@
  "TOIL_LOG": [
   {
    "npc": "Smithmonger",
-   "coins": 1000000
+   "coins": 0,
+   "items": [
+    {
+     "id": "TRADE_TOKEN",
+     "qty": 16
+    }
+   ]
   }
  ],
  "TORCH": [
   {
    "npc": "Lumina",
-   "coins": 0.5
-  },
-  {
-   "npc": "Mine Merchant",
    "coins": 0.5
   }
  ],
@@ -9151,6 +9483,18 @@
    ]
   }
  ],
+ "WATERMENS_ENCYCLOPEDIA": [
+  {
+   "npc": "Smithmonger",
+   "coins": 0,
+   "items": [
+    {
+     "id": "TRADE_TOKEN",
+     "qty": 16
+    }
+   ]
+  }
+ ],
  "WEAPON_RACK": [
   {
    "npc": "Carpenter",
@@ -9160,7 +9504,7 @@
  "WHEAT": [
   {
    "npc": "Farm Merchant",
-   "coins": 2.3333333333333335
+   "coins": 10
   },
   {
    "npc": "Windmill Operator",
@@ -9379,7 +9723,7 @@
  ],
  "WOOD_SINGULARITY": [
   {
-   "npc": "Master Tactician",
+   "npc": "Master Tactician Funk",
    "coins": 1464000,
    "items": [
     {

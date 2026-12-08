@@ -1915,6 +1915,36 @@
    }
   }
  },
+ "slippery": {
+  "name": "Slippery",
+  "stone": "BLADE_OIL",
+  "types": [
+   "SWORD"
+  ],
+  "stats": {
+   "COMMON": {
+    "speed": 3
+   },
+   "UNCOMMON": {
+    "speed": 6
+   },
+   "RARE": {
+    "speed": 9
+   },
+   "EPIC": {
+    "speed": 12
+   },
+   "LEGENDARY": {
+    "speed": 15
+   },
+   "MYTHIC": {
+    "speed": 18
+   },
+   "DIVINE": {
+    "speed": 21
+   }
+  }
+ },
  "blazing": {
   "name": "Blazing",
   "stone": "BLAZEN_SPHERE",
@@ -2044,6 +2074,14 @@
   "stone": "CLIPPED_WINGS",
   "types": [
    "VACUUM"
+  ],
+  "stats": {}
+ },
+ "polished": {
+  "name": "Polished",
+  "stone": "CROSSGUARD_POLISH",
+  "types": [
+   "SWORD"
   ],
   "stats": {}
  },
@@ -2605,6 +2643,14 @@
    }
   }
  },
+ "tangled": {
+  "name": "Tangled",
+  "stone": "GORDIAN_KNOT",
+  "types": [
+   "BOW"
+  ],
+  "stats": {}
+ },
  "stiff": {
   "name": "Stiff",
   "stone": "HARDENED_WOOD",
@@ -2755,6 +2801,14 @@
   "stone": "LARGE_WALNUT",
   "types": [
    "FARMING_TOOL"
+  ],
+  "stats": {}
+ },
+ "lively": {
+  "name": "Lively",
+  "stone": "LIVING_ALLOY",
+  "types": [
+   "PICKAXE"
   ],
   "stats": {}
  },
@@ -3029,6 +3083,14 @@
   "stone": "OVERPRICED_DRINK",
   "types": [
    "FARMING_TOOL"
+  ],
+  "stats": {}
+ },
+ "oxidizing": {
+  "name": "Oxidizing",
+  "stone": "OXIDIZING_SUBSTANCE",
+  "types": [
+   "EQUIPMENT"
   ],
   "stats": {}
  },
@@ -3440,6 +3502,14 @@
   ],
   "stats": {}
  },
+ "slimy": {
+  "name": "Slimy",
+  "stone": "SLIMERALD",
+  "types": [
+   "ARMOR"
+  ],
+  "stats": {}
+ },
  "spiritual": {
   "name": "Spiritual",
   "stone": "SPIRIT_DECOY",
@@ -3580,6 +3650,14 @@
   "stone": "TOIL_LOG",
   "types": [
    "AXE"
+  ],
+  "stats": {}
+ },
+ "canbeusedtoapplythe": {
+  "name": "Can be used to apply the",
+  "stone": "WATERMENS_ENCYCLOPEDIA",
+  "types": [
+   "ROD"
   ],
   "stats": {}
  },
