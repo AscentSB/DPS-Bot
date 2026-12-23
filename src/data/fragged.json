@@ -31,11 +31,11 @@
   "parts": [
    {
     "id": "VOIDGLOOM_FRAGMENT",
-    "qty": 12
+    "qty": 4
    },
    {
     "id": "NULL_OVOID",
-    "qty": 2
+    "qty": 32
    }
   ]
  },
@@ -89,7 +89,7 @@
   "parts": [
    {
     "id": "TARANTULA_FRAGMENT",
-    "qty": 12
+    "qty": 4
    },
    {
     "id": "TARANTULA_SILK",
@@ -111,7 +111,7 @@
   "parts": [
    {
     "id": "TARANTULA_FRAGMENT",
-    "qty": 12
+    "qty": 4
    },
    {
     "id": "TARANTULA_SILK",
@@ -123,16 +123,12 @@
   "id": "STARRED_HEARTFIRE_DAGGER",
   "parts": [
    {
-    "id": "MOLTEN_POWDER",
-    "qty": 32
-   },
-   {
-    "id": "INFERNO_VERTEX",
-    "qty": 8
-   },
-   {
     "id": "INFERNO_FRAGMENT",
-    "qty": 16
+    "qty": 18
+   },
+   {
+    "id": "MOLTEN_POWDER",
+    "qty": 128
    }
   ]
  },
@@ -141,11 +137,11 @@
   "parts": [
    {
     "id": "VOIDGLOOM_FRAGMENT",
-    "qty": 12
+    "qty": 4
    },
    {
     "id": "NULL_OVOID",
-    "qty": 2
+    "qty": 32
    }
   ]
  },
@@ -154,11 +150,11 @@
   "parts": [
    {
     "id": "VOIDGLOOM_FRAGMENT",
-    "qty": 16
+    "qty": 18
    },
    {
     "id": "NULL_OVOID",
-    "qty": 64
+    "qty": 128
    }
   ]
  },
@@ -170,8 +166,8 @@
     "qty": 20
    },
    {
-    "id": "ENCHANTED_IRON_BLOCK",
-    "qty": 64
+    "id": "REVENANT_VISCERA",
+    "qty": 128
    }
   ]
  },
@@ -180,11 +176,11 @@
   "parts": [
    {
     "id": "SVEN_FRAGMENT",
-    "qty": 12
+    "qty": 4
    },
    {
-    "id": "FIGSTONE",
-    "qty": 8
+    "id": "GOLDEN_TOOTH",
+    "qty": 32
    }
   ]
  },
@@ -193,11 +189,11 @@
   "parts": [
    {
     "id": "SVEN_FRAGMENT",
-    "qty": 12
+    "qty": 4
    },
    {
-    "id": "FIGSTONE",
-    "qty": 8
+    "id": "GOLDEN_TOOTH",
+    "qty": 32
    }
   ]
  },
@@ -206,7 +202,7 @@
   "parts": [
    {
     "id": "TARANTULA_FRAGMENT",
-    "qty": 12
+    "qty": 4
    },
    {
     "id": "TARANTULA_SILK",
@@ -291,7 +287,7 @@
   "parts": [
    {
     "id": "REVENANT_FRAGMENT",
-    "qty": 16
+    "qty": 18
    },
    {
     "id": "REVENANT_VISCERA",
@@ -308,7 +304,7 @@
    },
    {
     "id": "TARANTULA_FRAGMENT",
-    "qty": 16
+    "qty": 18
    }
   ]
  },
@@ -321,7 +317,7 @@
    },
    {
     "id": "TARANTULA_SILK",
-    "qty": 64
+    "qty": 128
    }
   ]
  },
@@ -330,11 +326,11 @@
   "parts": [
    {
     "id": "REVENANT_FRAGMENT",
-    "qty": 12
+    "qty": 4
    },
    {
     "id": "REVENANT_VISCERA",
-    "qty": 64
+    "qty": 32
    }
   ]
  },
@@ -361,11 +357,11 @@
   "parts": [
    {
     "id": "REVENANT_FRAGMENT",
-    "qty": 12
+    "qty": 4
    },
    {
     "id": "REVENANT_VISCERA",
-    "qty": 64
+    "qty": 32
    }
   ]
  },
@@ -378,7 +374,7 @@
    },
    {
     "id": "NULL_OVOID",
-    "qty": 96
+    "qty": 128
    }
   ]
  },
@@ -387,11 +383,11 @@
   "parts": [
    {
     "id": "SVEN_FRAGMENT",
-    "qty": 12
+    "qty": 4
    },
    {
-    "id": "FIGSTONE",
-    "qty": 8
+    "id": "GOLDEN_TOOTH",
+    "qty": 32
    }
   ]
  },
@@ -400,11 +396,11 @@
   "parts": [
    {
     "id": "REVENANT_FRAGMENT",
-    "qty": 12
+    "qty": 4
    },
    {
     "id": "REVENANT_VISCERA",
-    "qty": 64
+    "qty": 32
    }
   ]
  },
@@ -421,12 +417,12 @@
   "id": "STARRED_VENGEFUL_MONARCH_GLOVES",
   "parts": [
    {
-    "id": "ENCHANTED_GOLD_BLOCK",
-    "qty": 64
+    "id": "SVEN_FRAGMENT",
+    "qty": 20
    },
    {
-    "id": "SVEN_FRAGMENT",
-    "qty": 24
+    "id": "GOLDEN_TOOTH",
+    "qty": 128
    }
   ]
  },
@@ -435,11 +431,11 @@
   "parts": [
    {
     "id": "SVEN_FRAGMENT",
-    "qty": 16
+    "qty": 18
    },
    {
     "id": "GOLDEN_TOOTH",
-    "qty": 24
+    "qty": 128
    }
   ]
  },
@@ -448,11 +444,11 @@
   "parts": [
    {
     "id": "REVENANT_FRAGMENT",
-    "qty": 12
+    "qty": 4
    },
    {
     "id": "REVENANT_VISCERA",
-    "qty": 64
+    "qty": 32
    }
   ]
  },
@@ -461,11 +457,11 @@
   "parts": [
    {
     "id": "VOIDGLOOM_FRAGMENT",
-    "qty": 12
+    "qty": 4
    },
    {
     "id": "NULL_OVOID",
-    "qty": 2
+    "qty": 32
    }
   ]
  },
@@ -483,7 +479,7 @@
   "parts": [
    {
     "id": "TARANTULA_FRAGMENT",
-    "qty": 12
+    "qty": 4
    },
    {
     "id": "TARANTULA_SILK",
@@ -495,20 +491,12 @@
   "id": "STARRED_ANNIHILATION_CLOAK",
   "parts": [
    {
-    "id": "ENCHANTED_SULPHUR_CUBE",
-    "qty": 8
+    "id": "MOLTEN_POWDER",
+    "qty": 128
    },
    {
     "id": "INFERNO_FRAGMENT",
-    "qty": 16
-   },
-   {
-    "id": "INFERNO_VERTEX",
-    "qty": 4
-   },
-   {
-    "id": "MOLTEN_POWDER",
-    "qty": 64
+    "qty": 20
    }
   ]
  },
@@ -535,11 +523,11 @@
   "parts": [
    {
     "id": "VOIDGLOOM_FRAGMENT",
-    "qty": 12
+    "qty": 4
    },
    {
     "id": "NULL_OVOID",
-    "qty": 2
+    "qty": 32
    }
   ]
  },
@@ -569,7 +557,7 @@
    },
    {
     "id": "TARANTULA_SILK",
-    "qty": 64
+    "qty": 128
    }
   ]
  },
@@ -586,16 +574,12 @@
   "id": "STARRED_HEARTMAW_DAGGER",
   "parts": [
    {
-    "id": "MOLTEN_POWDER",
-    "qty": 32
-   },
-   {
-    "id": "INFERNO_VERTEX",
-    "qty": 8
-   },
-   {
     "id": "INFERNO_FRAGMENT",
-    "qty": 16
+    "qty": 18
+   },
+   {
+    "id": "MOLTEN_POWDER",
+    "qty": 128
    }
   ]
  },
@@ -657,11 +641,11 @@
   "parts": [
    {
     "id": "SVEN_FRAGMENT",
-    "qty": 12
+    "qty": 4
    },
    {
-    "id": "FIGSTONE",
-    "qty": 8
+    "id": "GOLDEN_TOOTH",
+    "qty": 32
    }
   ]
  }

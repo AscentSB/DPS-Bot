@@ -343,7 +343,7 @@ test('armor sets: Skeleton Master gives +5% arrow damage per piece and +25% for 
   assert.equal(evaluate(full, ctx, w).stats.dragon.additiveDamage - evaluate(none, ctx, w).stats.dragon.additiveDamage, 4 * 5 + 25);
 });
 
-test('a fragged Terminator fires like a Terminator and fragging costs 18 Voidgloom fragments and 96 Null Ovoids', () => {
+test('a fragged Terminator fires like a Terminator and fragging costs 18 Voidgloom fragments and 128 Null Ovoids', () => {
   const res = new Map([...resource,
     ['STARRED_TERMINATOR', { ...resource.get('TERMINATOR'), id: 'STARRED_TERMINATOR', stats: { DAMAGE: 320, STRENGTH: 55, CRITICAL_DAMAGE: 250 } }],
   ]);
@@ -352,7 +352,7 @@ test('a fragged Terminator fires like a Terminator and fragging costs 18 Voidglo
   const loadout = buildLoadout(profile([newItem('TERMINATOR', res)]), ctx, w);
   const p = { get: (id) => ({ VOIDGLOOM_FRAGMENT: { price: 1e6, source: 'BZ' }, NULL_OVOID: { price: 1e4, source: 'BZ' } })[id] ?? null };
   const up = availableUpgrades(loadout, ctx, p).find((u) => u.label.startsWith('Frag Terminator'));
-  assert.equal(up.cost, 18e6 + 96e4);
+  assert.equal(up.cost, 18e6 + 128e4);
   const after = up.apply(loadout);
   assert.equal(after.weapon.id, 'STARRED_TERMINATOR');
   const before = evaluate(loadout, ctx, w);

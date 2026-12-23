@@ -506,7 +506,7 @@
   },
   {
    "npc": "Ophelia",
-   "coins": 10
+   "coins": 5
   },
   {
    "npc": "Weaponsmith",
@@ -893,7 +893,7 @@
  ],
  "BEGINNER_MINING_SACK": [
   {
-   "npc": "Mine Merchant",
+   "npc": "Mining Merchant",
    "coins": 250
   },
   {
@@ -1281,7 +1281,7 @@
  ],
  "BOOK": [
   {
-   "npc": "Librarian",
+   "npc": "Master Librarian",
    "coins": 20
   }
  ],
@@ -1777,30 +1777,6 @@
    "coins": 5000
   }
  ],
- "CHAINMAIL_BOOTS": [
-  {
-   "npc": "Iron Forger",
-   "coins": 9
-  }
- ],
- "CHAINMAIL_CHESTPLATE": [
-  {
-   "npc": "Iron Forger",
-   "coins": 16
-  }
- ],
- "CHAINMAIL_HELMET": [
-  {
-   "npc": "Iron Forger",
-   "coins": 10
-  }
- ],
- "CHAINMAIL_LEGGINGS": [
-  {
-   "npc": "Iron Forger",
-   "coins": 14
-  }
- ],
  "CHALLENGE_ROD": [
   {
    "npc": "Junker Joel",
@@ -1937,9 +1913,15 @@
    ]
   }
  ],
+ "CLEAVER": [
+  {
+   "npc": "Ophelia",
+   "coins": 8000
+  }
+ ],
  "COAL": [
   {
-   "npc": "Mine Merchant",
+   "npc": "Mining Merchant",
    "coins": 4
   }
  ],
@@ -1961,7 +1943,7 @@
  ],
  "COBBLESTONE": [
   {
-   "npc": "Mine Merchant",
+   "npc": "Mining Merchant",
    "coins": 3
   }
  ],
@@ -2066,6 +2048,22 @@
     },
     {
      "id": "COPPER_RING",
+     "qty": 1
+    }
+   ]
+  }
+ ],
+ "COPPER_GENERATOR_12": [
+  {
+   "npc": "Bulvar",
+   "coins": 2000000,
+   "items": [
+    {
+     "id": "ENCHANTED_COPPER_BLOCK",
+     "qty": 16
+    },
+    {
+     "id": "COPPER_GENERATOR_11",
      "qty": 1
     }
    ]
@@ -2731,7 +2729,7 @@
    "coins": 30
   },
   {
-   "npc": "Librarian",
+   "npc": "Master Librarian",
    "coins": 30
   }
  ],
@@ -2795,12 +2793,6 @@
   {
    "npc": "Carpenter",
    "coins": 150
-  }
- ],
- "FANCY_SWORD": [
-  {
-   "npc": "Gold Forger",
-   "coins": 80
   }
  ],
  "FANCY_TUXEDO_BOOTS": [
@@ -3645,12 +3637,6 @@
    ]
   }
  ],
- "GOLD_AXE": [
-  {
-   "npc": "Gold Forger",
-   "coins": 10
-  }
- ],
  "GOLD_BONZO_HEAD": [
   {
    "npc": "Ophelia",
@@ -3661,12 +3647,6 @@
      "qty": 1
     }
    ]
-  }
- ],
- "GOLD_BOOTS": [
-  {
-   "npc": "Gold Forger",
-   "coins": 9
   }
  ],
  "GOLD_BOTTLE_CAP": [
@@ -3687,12 +3667,6 @@
      "qty": 8
     }
    ]
-  }
- ],
- "GOLD_CHESTPLATE": [
-  {
-   "npc": "Gold Forger",
-   "coins": 16
   }
  ],
  "GOLD_GENERATOR_12": [
@@ -3731,12 +3705,6 @@
    ]
   }
  ],
- "GOLD_HELMET": [
-  {
-   "npc": "Gold Forger",
-   "coins": 10
-  }
- ],
  "GOLD_HUNTER_BOOTS": [
   {
    "npc": "Odger",
@@ -3763,18 +3731,8 @@
  ],
  "GOLD_INGOT": [
   {
-   "npc": "Gold Forger",
-   "coins": 5.5
-  },
-  {
    "npc": "Thomas Pickson Jr.",
    "coins": 6
-  }
- ],
- "GOLD_LEGGINGS": [
-  {
-   "npc": "Gold Forger",
-   "coins": 14
   }
  ],
  "GOLD_LIVID_HEAD": [
@@ -3799,12 +3757,6 @@
      "qty": 1
     }
    ]
-  }
- ],
- "GOLD_PICKAXE": [
-  {
-   "npc": "Gold Forger",
-   "coins": 10
   }
  ],
  "GOLD_PLATE": [
@@ -3847,12 +3799,6 @@
      "qty": 1
     }
    ]
-  }
- ],
- "GOLD_SPADE": [
-  {
-   "npc": "Gold Forger",
-   "coins": 10
   }
  ],
  "GOLD_THORN_HEAD": [
@@ -4679,10 +4625,6 @@
  ],
  "IRON_INGOT": [
   {
-   "npc": "Iron Forger",
-   "coins": 5.5
-  },
-  {
    "npc": "Thomas Pickson Jr.",
    "coins": 5
   }
@@ -4694,10 +4636,6 @@
   }
  ],
  "IRON_PICKAXE": [
-  {
-   "npc": "Iron Forger",
-   "coins": 60
-  },
   {
    "npc": "Thomas Pickson Jr.",
    "coins": 25
@@ -5224,17 +5162,21 @@
    "items": [
     {
      "id": "GOLEMHEART",
-     "qty": 4
+     "qty": 3
     },
     {
-     "id": "ENCHANTED_COPPER_INGOT",
+     "id": "COPPER_INGOT",
+     "qty": 64
+    },
+    {
+     "id": "IRON_INGOT",
+     "qty": 64
+    },
+    {
+     "id": "GOLD_INGOT",
      "qty": 64
     }
    ]
-  },
-  {
-   "npc": "Lumina",
-   "coins": 10000
   }
  ],
  "LAPIS_GENERATOR_12": [
@@ -6647,6 +6589,18 @@
    "coins": 1500000
   }
  ],
+ "PET_ITEM_FARMING_SKILL_BOOST_RARE": [
+  {
+   "npc": "SkyMart",
+   "coins": 0,
+   "items": [
+    {
+     "id": "SKYBLOCK_COPPER",
+     "qty": 100
+    }
+   ]
+  }
+ ],
  "PET_ITEM_FISHING_SKILL_BOOST_COMMON": [
   {
    "npc": "Zog",
@@ -7118,7 +7072,7 @@
    "items": [
     {
      "id": "TRADE_TOKEN",
-     "qty": 16
+     "qty": 1
     }
    ]
   }
@@ -8741,7 +8695,7 @@
    "coins": 0.625
   },
   {
-   "npc": "Mine Merchant",
+   "npc": "Mining Merchant",
    "coins": 1
   },
   {
@@ -8763,8 +8717,14 @@
  ],
  "STONE": [
   {
-   "npc": "Mine Merchant",
+   "npc": "Mining Merchant",
    "coins": 2
+  }
+ ],
+ "STONE_BRIDGE": [
+  {
+   "npc": "Builder",
+   "coins": 50
   }
  ],
  "STONE_CHESTPLATE": [
@@ -8775,7 +8735,7 @@
  ],
  "STONE_PICKAXE": [
   {
-   "npc": "Mine Merchant",
+   "npc": "Mining Merchant",
    "coins": 15
   },
   {
