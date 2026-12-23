@@ -552,11 +552,12 @@ pub fn math_round(x: f64) -> f64 {
 }
 
 /// `formatCoins(n)` (src/commands/dps.js): `1.23B`, `4.50M`, `12.3K`, or the rounded number.
+/// The unit limits are where the smaller unit would round up to 1000.
 pub fn write_format_coins(out: &mut String, n: f64) {
-    if n >= 1e9 {
+    if n >= 999_995_000.0 {
         write_to_fixed(out, n / 1e9, 2);
         out.push('B');
-    } else if n >= 1e6 {
+    } else if n >= 999_950.0 {
         write_to_fixed(out, n / 1e6, 2);
         out.push('M');
     } else if n >= 1e3 {
@@ -597,6 +598,10 @@ mod tests {
         assert_eq!(math_round(-2.5), -2.0);
         assert!(math_round(-0.4).is_sign_negative());
         assert_eq!(format_coins(1_234_567.0), "1.23M");
+        assert_eq!(format_coins(999_949.0), "999.9K");
+        assert_eq!(format_coins(999_950.0), "1.00M");
+        assert_eq!(format_coins(999_994_999.0), "999.99M");
+        assert_eq!(format_coins(999_995_000.0), "1.00B");
         assert_eq!(floor_digits(123.9), 3);
         assert_eq!(floor_digits(0.5), 1);
         assert_eq!(floor_digits(1e9), 10);

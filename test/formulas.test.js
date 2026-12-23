@@ -59,6 +59,12 @@ test('catacombs level, boost and dungeon multiplier', () => {
   close(dungeonCritMultiplier(5, 5, 9), 1.5 + 0.25 + 0.05);
 });
 
+test('coin amounts pick the unit after rounding', async () => {
+  const { formatCoins } = await import('../src/lib/format.js');
+  const shown = { 500: '500', 999: '999', 12_500: '12.5K', 999_949: '999.9K', 999_950: '1.00M', 999_994_999: '999.99M', 999_995_000: '1.00B' };
+  for (const [n, text] of Object.entries(shown)) assert.equal(formatCoins(Number(n)), text);
+});
+
 test('general medallion secret digits', () => {
   assert.equal(secretDigits(0), 0);
   assert.equal(secretDigits(1234), 4);
