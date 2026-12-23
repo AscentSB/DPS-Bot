@@ -61,13 +61,22 @@ fn expected_hit_matches_the_sheet_output_including_overload() {
         crit_chance: 119.9453172,
         ..Default::default()
     };
-    close(expected_hit(&s, 0.0, true), 201299506.7, 1e-8);
+    close(expected_hit(&s, 0.0, 5.0), 201299506.7, 1e-8);
     // Below 100% crit chance: plain expected value.
     let low = FinalStats { crit_chance: 50.0, ..s };
     let non_crit = 2233.0 * (1.0 + 105.4421294) * (1.0 + 8.07);
-    close6(expected_hit(&low, 0.0, true), 0.5 * non_crit * (1.0 + 83.90796299) + 0.5 * non_crit);
+    close6(expected_hit(&low, 0.0, 5.0), 0.5 * non_crit * (1.0 + 83.90796299) + 0.5 * non_crit);
     // At 200%+ every hit overloads.
-    close6(expected_hit(&FinalStats { crit_chance: 250.0, ..s }, 0.0, true), 1.5 * non_crit * (1.0 + 83.90796299));
+    let at = |crit_chance: f64, level: f64| expected_hit(&FinalStats { crit_chance, ..s }, 0.0, level);
+    let crit = non_crit * (1.0 + 83.90796299);
+    close6(at(250.0, 5.0), 1.5 * crit);
+    // Each Overload level adds 10% to an overloaded hit; without the enchant crit chance stops at 100%.
+    for level in 1..=5 {
+        let level = level as f64;
+        close6(at(250.0, level), (1.0 + level / 10.0) * crit);
+        close6(at(130.0, level), 0.7 * crit + 0.3 * (1.0 + level / 10.0) * crit);
+    }
+    close6(at(250.0, 0.0), crit);
 }
 
 #[test]
@@ -104,8 +113,8 @@ fn accessory_power_multiplier_matches_the_wiki() {
 #[test]
 fn berserker_adds_extra_additive_damage_archer_takes_a_class_multiplier() {
     let s = FinalStats { damage: 10.0, crit_damage: 0.0, strength: 0.0, additive_damage: 0.0, crit_chance: 100.0, ..Default::default() };
-    close6(berserker_damage(&s, 0.0, 115.0, 1.0, false), archer_damage(&s, 0.0, 1.0, false) * 2.15);
-    close6(archer_damage(&s, 0.0, 1.8, false), archer_damage(&s, 0.0, 1.0, false) * 1.8);
+    close6(berserker_damage(&s, 0.0, 115.0, 1.0, 0.0), archer_damage(&s, 0.0, 1.0, 0.0) * 2.15);
+    close6(archer_damage(&s, 0.0, 1.8, 0.0), archer_damage(&s, 0.0, 1.0, 0.0) * 1.8);
 }
 
 #[test]
@@ -138,8 +147,8 @@ fn mage_gets_no_overload() {
     close6(mage_damage(&with(250.0), 0.0, 1.0), mage_damage(&with(100.0), 0.0, 1.0));
     assert!(mage_damage(&with(100.0), 0.0, 1.0) > mage_damage(&with(90.0), 0.0, 1.0));
     // Archer overloads only with the Overload enchant on the bow.
-    assert!(archer_damage(&with(150.0), 0.0, 1.0, true) > archer_damage(&with(100.0), 0.0, 1.0, true));
-    close6(archer_damage(&with(150.0), 0.0, 1.0, false), archer_damage(&with(100.0), 0.0, 1.0, false));
+    assert!(archer_damage(&with(150.0), 0.0, 1.0, 1.0) > archer_damage(&with(100.0), 0.0, 1.0, 1.0));
+    close6(archer_damage(&with(150.0), 0.0, 1.0, 0.0), archer_damage(&with(100.0), 0.0, 1.0, 0.0));
 }
 
 #[test]

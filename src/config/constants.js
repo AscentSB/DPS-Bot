@@ -128,8 +128,9 @@ export const SKILL_XP_PER_LEVEL = [
   3100000, 3400000, 3700000, 4000000, 4300000, 4600000, 4900000, 5200000, 5500000, 5800000, 6100000, 6400000, 6700000, 7000000,
 ];
 
-// Damage formula switches at 100% and 200% crit chance (overload).
-export const OVERLOAD_MULTIPLIER = 1.5;
+// Damage formula switches at 100% and 200% crit chance (overload). A Mega Critical Hit deals +10% per Overload level
+// (1.1x at I, 1.5x at V).
+export const OVERLOAD_PER_LEVEL = 0.1;
 
 // Mage is scored as LCM (Mage Staff passive): each beam deals (0.3 + 0.0009 x intelligence) of the melee hit
 // (strength, crit damage, crit chance). Ability damage does not boost the beam (it is for RCM). Beams fire faster

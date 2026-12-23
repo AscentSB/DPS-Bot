@@ -163,17 +163,18 @@ pub static ENCHANTS: &[Enchant] = &[
         key: "ender_slayer",
         categories: SWORDS,
         target: StatTarget::Dragon,
-        stats: &[(Stat::AdditiveDamage, &[15.0, 30.0, 45.0, 60.0, 80.0, 100.0, 130.0])],
+        stats: &[(Stat::AdditiveDamage, &[5.0, 10.0, 15.0, 20.0, 30.0, 40.0, 50.0])],
         ..BASE
     },
     Enchant {
         key: "dragon_hunter",
-        categories: BOW,
+        name: Some("Gravity"),
+        categories: SWORDS_BOW,
         target: StatTarget::Dragon,
-        stats: &[(Stat::AdditiveDamage, &[8.0, 16.0, 24.0, 32.0, 40.0, 50.0])],
+        stats: &[(Stat::AdditiveDamage, &[5.0, 10.0, 15.0, 20.0, 30.0, 40.0])],
         ..BASE
     },
-    Enchant { key: "snipe", categories: BOW, stats: &[(Stat::AdditiveDamage, &[1.0, 2.0, 3.0, 5.0])], ..BASE },
+    Enchant { key: "snipe", categories: BOW, stats: &[(Stat::AdditiveDamage, &[1.0, 2.0, 3.0, 4.0])], ..BASE },
     Enchant {
         key: "overload",
         categories: BOW,

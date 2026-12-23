@@ -179,7 +179,8 @@ pub const SKILL_XP_PER_LEVEL: [f64; 60] = [
     6100000.0, 6400000.0, 6700000.0, 7000000.0,
 ];
 
-pub const OVERLOAD_MULTIPLIER: f64 = 1.5;
+/// Extra damage of a Mega Critical Hit per Overload level (1.5x at V).
+pub const OVERLOAD_PER_LEVEL: f64 = 0.1;
 
 pub const MAGE_BEAM_BASE: f64 = 0.3;
 pub const MAGE_BEAM_PER_INTELLIGENCE: f64 = 0.0009;

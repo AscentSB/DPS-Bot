@@ -932,6 +932,42 @@ test('a small step overwritten within 10M coins is skipped; one replaced later s
   assert.ok(late.some((x) => x.startsWith('Snipe III ')), late.join(', '));
 });
 
+test('Ender Slayer and Gravity count against dragons only, and Gravity goes on swords and bows', () => {
+  const nm = makeContext({ cls: 'mage', cataLevel: 50, resource });
+  for (const [id, enchants, dragon] of [
+    ['HYPERION', { ender_slayer: 6 }, 40], ['HYPERION', { ender_slayer: 7 }, 50],
+    ['HYPERION', { dragon_hunter: 6 }, 40], ['TERMINATOR', { dragon_hunter: 6 }, 40],
+  ]) {
+    const [item] = items([{ id, enchants }]);
+    const c = itemContribution(item, nm);
+    const bare = itemContribution(items([{ id }])[0], nm);
+    close((c.dragon.additiveDamage ?? 0) - (bare.dragon.additiveDamage ?? 0), dragon);
+    close(c.wither.additiveDamage ?? 0, bare.wither.additiveDamage ?? 0);
+    close(c.global.additiveDamage ?? 0, bare.global.additiveDamage ?? 0);
+  }
+  const w = weightsFor('mage');
+  const l = buildLoadout(profile(items([{ id: 'HYPERION', enchants: { dragon_hunter: 5 } }])), nm, w);
+  const book = { ENCHANTMENT_DRAGON_HUNTER_6: 1e6 };
+  const labels = availableUpgrades(l, nm, { get: (id) => (book[id] ? { price: book[id], source: 'BZ' } : null) }).map((u) => u.label);
+  assert.ok(labels.includes('Gravity VI on Hyperion'), labels.join(', '));
+});
+
+test('an overloaded hit gets stronger with every Overload level', () => {
+  // A bow with enough crit chance that every hit overloads.
+  const bow = { ...resource.get('TERMINATOR'), stats: { ...resource.get('TERMINATOR').stats, CRITICAL_CHANCE: 1000 } };
+  const ctx = makeContext({ cls: 'arch', cataLevel: 50, archerLevel: 50, resource: new Map([...resource, ['TERMINATOR', bow]]) });
+  const w = weightsFor('arch');
+  const at = (level) => evaluate(buildLoadout(profile(items([{ id: 'TERMINATOR', enchants: { overload: level } }])), ctx, w), ctx, w);
+  const one = at(1);
+  assert.ok(one.stats.wither.critChance >= 200, one.stats.wither.critChance);
+  for (const level of [2, 3, 4, 5]) {
+    const r = at(level);
+    // The enchant's own crit damage is worth its share; the rest is the overloaded hit.
+    const critDamage = (100 + r.stats.wither.critDamage) / (100 + one.stats.wither.critDamage);
+    close(r.wither / one.wither, ((1 + level / 10) / 1.1) * critDamage);
+  }
+});
+
 test('ultimate enchants combine: Legion II on Legion I costs one more Legion I book when that is cheaper, and is not an overwrite', async () => {
   const ctx = makeContext({ cls: 'arch', cataLevel: 50, archerLevel: 50, resource });
   const w = weightsFor('arch');
