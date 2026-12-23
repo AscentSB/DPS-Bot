@@ -28,9 +28,9 @@ export const SHARDS = {
   TAURUS: { name: 'Taurus', attribute: 'maximal_torment', rarity: 'LEGENDARY', family: 'unlimited', perLevel: { additiveIntelligence: 0.001 } },
   MOLTHORN: { name: 'Molthorn', attribute: 'almighty', rarity: 'LEGENDARY', echo: 'unlimited', perLevel: { echo: 0.05 } },
 
-  // Rulers: +3% damage per level against one mob type. Dragons are Ender, withers are Undead.
+  // Rulers: +3% damage per level against one mob type (the symbols by the boss names in M7): withers are Wither and
+  // Arcane, dragons Ender, Arcane and Airborne. Wither has no ruler, and nothing here is Undead (no Zombie Soldier).
   BRUISER: { name: 'Zealot Bruiser', attribute: 'ender', rarity: 'UNCOMMON', family: 'ruler', target: 'dragon', perLevel: { additiveDamage: 3 } },
-  ZOMBIE_SOLDIER: { name: 'Zombie Soldier', attribute: 'undead', rarity: 'UNCOMMON', family: 'ruler', target: 'wither', perLevel: { additiveDamage: 3 } },
   CAIMAN: { name: 'Caiman', attribute: 'echo_of_ruler', rarity: 'EPIC', echo: 'ruler', perLevel: { echo: 0.02 } },
   // Every M7 boss is Arcane (withers and dragons), so Duplico counts against both. Dragons are Airborne too.
   DUPLICO: { name: 'Duplico', attribute: 'arcane_ruler', rarity: 'UNCOMMON', family: 'ruler', perLevel: { additiveDamage: 3 } },

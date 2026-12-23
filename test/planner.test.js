@@ -170,6 +170,9 @@ test('Duplico counts against withers and dragons, Bluebird against dragons only,
   close(bluebird.dragon.additiveDamage, 30);
   assert.equal(bluebird.global.additiveDamage, undefined);
   assert.equal(bluebird.wither.additiveDamage, undefined);
+  // No M7 boss is Undead: Zombie Soldier gives nothing.
+  const zombie = shardStats({ shards: { ZOMBIE_SOLDIER: 10 } }, ctx);
+  for (const t of ['global', 'wither', 'dragon']) assert.equal(zombie[t].additiveDamage, undefined);
   const echoed = shardStats({ shards: { DUPLICO: 10, BLUEBIRD: 10, CAIMAN: 10, TIAMAT: 10 } }, ctx);
   close(echoed.global.additiveDamage, 39);
   close(echoed.dragon.additiveDamage, 39);

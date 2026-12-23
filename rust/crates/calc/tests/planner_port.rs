@@ -647,6 +647,11 @@ fn arcane_airborne_and_torment_shards() {
     close(bluebird.dragon.get0(Stat::AdditiveDamage), 30.0);
     assert_eq!(bluebird.global.get(Stat::AdditiveDamage), None);
     assert_eq!(bluebird.wither.get(Stat::AdditiveDamage), None);
+    // No M7 boss is Undead: Zombie Soldier gives nothing.
+    let zombie = stats(&[("ZOMBIE_SOLDIER", 10.0)], Class::Arch);
+    for l in [&zombie.global, &zombie.wither, &zombie.dragon] {
+        assert_eq!(l.get(Stat::AdditiveDamage), None);
+    }
     let echoed = stats(&[("DUPLICO", 10.0), ("BLUEBIRD", 10.0), ("CAIMAN", 10.0), ("TIAMAT", 10.0)], Class::Arch);
     close(echoed.global.get0(Stat::AdditiveDamage), 39.0);
     close(echoed.dragon.get0(Stat::AdditiveDamage), 39.0);

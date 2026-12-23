@@ -74,7 +74,6 @@ pub static SHARDS: &[Shard] = &[
     Shard { id: "TAURUS", name: "Taurus", attribute: "maximal_torment", rarity: "LEGENDARY", family: Some(ShardFamily::Unlimited), per_level: &[(Stat::AdditiveIntelligence, 0.001)], ..B },
     Shard { id: "MOLTHORN", name: "Molthorn", attribute: "almighty", rarity: "LEGENDARY", echo: Some(ShardFamily::Unlimited), per_level: &[(Stat::Echo, 0.05)], ..B },
     Shard { id: "BRUISER", name: "Zealot Bruiser", attribute: "ender", rarity: "UNCOMMON", family: Some(ShardFamily::Ruler), target: Some(StatTarget::Dragon), per_level: &[(Stat::AdditiveDamage, 3.0)], ..B },
-    Shard { id: "ZOMBIE_SOLDIER", name: "Zombie Soldier", attribute: "undead", rarity: "UNCOMMON", family: Some(ShardFamily::Ruler), target: Some(StatTarget::Wither), per_level: &[(Stat::AdditiveDamage, 3.0)], ..B },
     Shard { id: "CAIMAN", name: "Caiman", attribute: "echo_of_ruler", rarity: "EPIC", echo: Some(ShardFamily::Ruler), per_level: &[(Stat::Echo, 0.02)], ..B },
     Shard { id: "DUPLICO", name: "Duplico", attribute: "arcane_ruler", rarity: "UNCOMMON", family: Some(ShardFamily::Ruler), per_level: &[(Stat::AdditiveDamage, 3.0)], ..B },
     Shard { id: "BLUEBIRD", name: "Bluebird", attribute: "airborne_ruler", rarity: "UNCOMMON", family: Some(ShardFamily::Ruler), target: Some(StatTarget::Dragon), per_level: &[(Stat::AdditiveDamage, 3.0)], ..B },

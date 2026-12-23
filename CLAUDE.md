@@ -34,6 +34,7 @@ Discord bot (`/dps archer|berserker|mage`) for Hypixel SkyBlock M7. It reads a p
 - Crit chance over 100% (overload formula) counts only with the Overload enchant on a bow. Otherwise crit chance stops at 100%.
 - Overload counts only on normal arrow hits, never on ferocity procs (owner, 2026-11-25): a Berserker ferocity hit uses crit chance capped at 100%.
 - Legion: +0.1% combat stats per level per player (0.5% at V, 0.27.3). 4 players vs Withers (all classes) and vs dragons for Mage, 1 everywhere else and in RCM.
+- Mob types, from the symbols by the boss names: withers are Wither and Arcane (Smite and Duplico count), dragons are Ender, Arcane and Airborne. None of them is Undead, so Zombie Soldier is not modelled.
 - 0.27.3 (owner, 2026-11-17; the wiki is out of date on these): General's Medallion max +5% (5 secret digits; back from 6 to 5, owner, 2026-11-25), Golden Dragon Shining Scales +15 strength per Gold collection digit.
 - Shadow Assassin cloak: 1.1x once per 3s, cooldown cut by Mage class CDR (25% base doubled solo + level/2 %, max 25: 75% at Mage 50), averaged over hits. LCM scrolls show "(Shadow Assassin Cloak ability)".
 - Dungeon VII potion is assumed. The best owned Jellyfish boosts it (data file: +50% at Legendary 100). Confirmed by the owner: +50%, it does not double, and it scales every potion effect.
