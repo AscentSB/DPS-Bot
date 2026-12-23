@@ -180,7 +180,7 @@ function emptyBucket() {
     additiveCritDamage: 0, additiveCritDamage2: 0, multCritDamage: 1,
     additiveCritChance: 0, multCritChance: 1,
     additiveIntelligence: 0, additiveIntelligence2: 0, multIntelligence: 1,
-    blessing: 0, blessingShard: 0, speed: 0, bowDamage: 0, attackSpeed: 0, additiveAttackSpeed: 0, arrows: 0, abilityDamage: 0, magicAdditive: 0, ferocity: 0, additiveFerocity: 0,
+    blessing: 0, blessingShard: 0, speed: 0, bowDamage: 0, attackSpeed: 0, additiveAttackSpeed: 0, arrows: 0, abilityDamage: 0, magicAdditive: 0, ferocity: 0, additiveFerocity: 0, ferocityDamage: 0,
   };
 }
 
@@ -977,17 +977,18 @@ function evaluateWith(loadout, ctx, activeExtras) {
     const bossDps = (s) => {
       // Crit chance over 100% (overload) only counts with the Overload enchant on the bow.
       const overload = isBow(loadout.weapon) ? loadout.weapon.enchants?.overload ?? 0 : 0;
-      const hitWith = (m, ol = overload) => (ctx.cls === 'arch' ? archerDamage(s, defense, archerMultiplier(ctx) * m, ol)
-        : ctx.cls === 'bers' ? berserkerDamage(s, defense, 0, m, ol)
+      const hitWith = (m, ol = overload, extraAdditive = 0) => (ctx.cls === 'arch' ? archerDamage(s, defense, archerMultiplier(ctx) * m, ol)
+        : ctx.cls === 'bers' ? berserkerDamage(s, defense, extraAdditive, m, ol)
           : mageDamage(s, defense, m));
       let dmg = hitWith(fabled);
       // Ferocity (Berserker vs withers only): each 100 ferocity is one extra hit per arrow, a melee hit, so the
       // Berserk melee bonus multiplies it again on top of the additive. Counted at
       // FEROCITY_EFFECTIVENESS (it lands late on a boss that dies fast). Capped at FEROCITY_CAP.
       // Ferocity procs never overload (only normal arrow hits do): crit chance stops at 100% for them.
+      // ferocityDamage: additive damage that differs from the arrows' (Skeletor is ranged, Barbarian Duke X melee).
       if (ctx.cls === 'bers' && target === 'wither') {
         const ferocity = Math.min(FEROCITY_CAP, buckets[target].ferocity * (1 + buckets[target].additiveFerocity));
-        if (ferocity > 0) dmg += FEROCITY_EFFECTIVENESS * (ferocity / 100) * hitWith(fabled * berserkMeleeMultiplier(ctx), 0);
+        if (ferocity > 0) dmg += FEROCITY_EFFECTIVENESS * (ferocity / 100) * hitWith(fabled * berserkMeleeMultiplier(ctx), 0, buckets[target].ferocityDamage);
       }
       // Thunderlord: every 3rd hit adds lightning for a % of the hit.
       const thunder = thunderlordPercent(loadout.weapon);

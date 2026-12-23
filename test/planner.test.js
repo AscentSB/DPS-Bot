@@ -159,7 +159,29 @@ test('shard echoes: Molthorn and Tiamat stack on Jormung', () => {
   close(shardStats({ shards: { JORMUNG: 10 } }, ctx).global.additiveStrength, 0.01);
   close(shardStats({ shards: { JORMUNG: 10, MOLTHORN: 10 } }, ctx).global.additiveStrength, 0.015);
   close(shardStats({ shards: { JORMUNG: 10, MOLTHORN: 10, TIAMAT: 10 } }, ctx).global.additiveStrength, 0.01 * (1 + 0.5 * 1.5));
-  assert.equal(shardStats({ shards: { SKELETOR: 10 } }, { ...ctx, cls: 'bers' }).global.additiveDamage, undefined);
+  assert.equal(shardStats({ shards: { SKELETOR: 10 } }, { ...ctx, cls: 'mage' }).global.additiveDamage, undefined);
+});
+
+test('Berserker: Skeletor boosts the arrows and Barbarian Duke X only the ferocity hits', () => {
+  const ctx = makeContext({ cls: 'bers', cataLevel: 50, berserkLevel: 50, combatLevel: 60, resource });
+  const w = weightsFor('bers');
+  // Damage against [withers, dragons] with these shards; Vicious V gives 5 ferocity (it procs on withers only).
+  const damage = (shards, vicious) => {
+    const l = buildLoadout(profile(items([{ id: 'TERMINATOR', enchants: vicious ? { vicious: 5 } : {} }])), ctx, w);
+    const r = evaluate({ ...l, shards }, ctx, w);
+    return [r.wither, r.dragon];
+  };
+  const [w0, d0] = damage({}, false);
+  const [w1, d1] = damage({ SKELETOR: 10 }, false);
+  assert.ok(w1 > w0 && d1 > d0);
+  // No ferocity: Barbarian Duke X does nothing.
+  assert.deepEqual(damage({ BARBARIAN_DUKE_X: 10 }, false), [w0, d0]);
+  const [fw0, fd0] = damage({}, true);
+  const [fw1, fd1] = damage({ BARBARIAN_DUKE_X: 10 }, true);
+  assert.ok(fw1 > fw0);
+  close(fd1, fd0);
+  // Skeletor adds the same to the arrows with and without ferocity.
+  close(damage({ SKELETOR: 10 }, true)[0] - fw0, w1 - w0);
 });
 
 test('Ragnarock grants 1.5x its strength, and Chimera copies the active pet', () => {

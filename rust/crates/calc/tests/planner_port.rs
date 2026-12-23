@@ -635,7 +635,7 @@ fn shard_echoes() {
         shard_global(&w, &[("JORMUNG", 10.0), ("MOLTHORN", 10.0), ("TIAMAT", 10.0)], Class::Arch).get0(Stat::AdditiveStrength),
         0.01 * (1.0 + 0.5 * 1.5),
     );
-    assert_eq!(shard_global(&w, &[("SKELETOR", 10.0)], Class::Bers).get(Stat::AdditiveDamage), None);
+    assert_eq!(shard_global(&w, &[("SKELETOR", 10.0)], Class::Mage).get(Stat::AdditiveDamage), None);
 }
 
 fn mk_alloc(cls: Class, split: &[(Stat, f64)], speed_cap_bonus: f64, points: f64, speed: f64, attack_speed: f64, as_mult: f64) -> TuningAllocation {
@@ -784,6 +784,34 @@ fn an_overloaded_hit_gets_stronger_with_every_overload_level() {
         let crit_damage = (100.0 + r.stats[0].crit_damage) / (100.0 + one.stats[0].crit_damage);
         close(r.damage[0] / one.damage[0], (1.0 + level as f64 / 10.0) / 1.1 * crit_damage);
     }
+}
+
+#[test]
+fn berserker_skeletor_boosts_arrows_and_barbarian_duke_x_ferocity() {
+    let res = res();
+    let damage = |shards: &[(&str, f64)], vicious: bool| {
+        let mut world = World::new(
+            mk_ctx(Class::Bers, 50.0, &res, |i| {
+                i.berserk_level = 50.0;
+                i.combat_level = 60.0;
+            }),
+            weights(Class::Bers),
+        );
+        let bow = with(new_it(&res, "TERMINATOR"), |i| if vicious { enchants(i, &[("vicious", 5)]) });
+        let l = world.build(&[bow], &[], shards, &[]);
+        world.eval(&l).damage
+    };
+    let bare = damage(&[], false);
+    let skeletor = damage(&[("SKELETOR", 10.0)], false);
+    assert!(skeletor[0] > bare[0] && skeletor[1] > bare[1]);
+    // No ferocity: Barbarian Duke X does nothing.
+    assert_eq!(damage(&[("BARBARIAN_DUKE_X", 10.0)], false), bare);
+    let ferocity = damage(&[], true);
+    let duke = damage(&[("BARBARIAN_DUKE_X", 10.0)], true);
+    assert!(duke[0] > ferocity[0]);
+    close(duke[1], ferocity[1]);
+    // Skeletor adds the same to the arrows with and without ferocity.
+    close(damage(&[("SKELETOR", 10.0)], true)[0] - ferocity[0], skeletor[0] - bare[0]);
 }
 
 #[test]
