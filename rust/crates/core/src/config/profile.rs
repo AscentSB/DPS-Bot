@@ -60,7 +60,7 @@ pub static SLAYER_BONUSES: &[SlayerBonus] = &[
             (4.0, &[(Stat::CritDamage, 1.0)]),
             (5.0, &[(Stat::CritDamage, 2.0)]),
             (6.0, &[(Stat::CritDamage, 2.0)]),
-            (7.0, &[(Stat::CritChance, 1.0)]),
+            (7.0, &[(Stat::CritDamage, 2.0)]),
             (8.0, &[(Stat::CritDamage, 3.0)]),
             (9.0, &[(Stat::CritDamage, 3.0)]),
         ],

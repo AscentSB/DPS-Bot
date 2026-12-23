@@ -1101,9 +1101,9 @@ test('profile stats: base crit damage, skills, slayers, SkyBlock level, Harp; pr
   const ctx = makeContext({ cls: 'mage', cataLevel: 50, mageLevel: 40, resource, skills: { FORAGING: 20, ENCHANTING: 60, ALCHEMY: 50 }, slayers: { spider: 7, wolf: 7, enderman: 8 },
     profileStats: { sbLevel: 278, harpSongs: ['hymn_joy', 'vie_en_rose'], cakes: [{ stat: 'strength', amount: 2 }] } });
   const t = profileStatTotals(ctx);
-  // 50 base + spider 1-4 (4) + 5-6 (4) + wolf 5 (1) + 7 (2) = 61 crit damage.
-  close(t.critDamage, 61);
-  close(t.critChance, 1);
+  // 50 base + spider 1-4 (4) + 5-7 (6) + wolf 5 (1) + 7 (2) = 63 crit damage.
+  close(t.critDamage, 63);
+  assert.equal(t.critChance, undefined);
   // Foraging 20: 14 + 2 x 6 = 26, SkyBlock 278 / 5 = 55, cake 2.
   close(t.strength, 26 + 55 + 2);
   // Enchanting 60: 14 + 92 = 106, Alchemy 50: 14 + 72 = 86, enderman 1+2+3+4 = 10, Harp 1 + 4.
