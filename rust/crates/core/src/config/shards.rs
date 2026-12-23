@@ -78,7 +78,7 @@ pub static SHARDS: &[Shard] = &[
     Shard { id: "MIMIC", name: "Mimic", attribute: "faker", rarity: "EPIC", per_level: &[(Stat::BlessingShard, 0.01)], ..B },
     Shard { id: "POWER_DRAGON", name: "Power Dragon", attribute: "elite", rarity: "LEGENDARY", per_level: &[(Stat::AdditiveDamage, 3.0)], ..B },
     Shard { id: "SKELETOR", name: "Skeletor", attribute: "deadeye", rarity: "RARE", classes: Some(&[Class::Arch, Class::Bers]), per_level: &[(Stat::AdditiveDamage, 2.5), (Stat::FerocityDamage, -2.5)], ..B },
-    Shard { id: "THORN", name: "Thorn", attribute: "dominance", rarity: "EPIC", per_level: &[(Stat::AdditiveDamage, 1.5)], ..B },
+    Shard { id: "THORN", name: "Thorn", attribute: "dominance", rarity: "EPIC", per_level: &[(Stat::AdditiveDamage, 1.5), (Stat::MagicAdditive, 1.5)], ..B },
     Shard { id: "BARBARIAN_DUKE_X", name: "Barbarian Duke X", attribute: "warrior", rarity: "EPIC", classes: Some(&[Class::Bers]), per_level: &[(Stat::FerocityDamage, 2.5)], ..B },
 ];
 

@@ -245,11 +245,11 @@ pub fn mage_damage(s: &FinalStats, defense: f64, multiplier: f64) -> f64 {
     expected_hit(s, defense, 0.0) * multiplier * (MAGE_BEAM_BASE + MAGE_BEAM_PER_INTELLIGENCE * s.intelligence)
 }
 
-/// JS `rcmDamage(s, defense, cataStatBoost, magicAdditive = 0, multiplier = 1)`: one Wither Impact cast.
+/// JS `rcmDamage(s, defense, bladeMultiplier, magicAdditive = 0, multiplier = 1)`: one Wither Impact cast.
 #[inline]
-pub fn rcm_damage(s: &FinalStats, defense: f64, cata_stat_boost: f64, magic_additive: f64, multiplier: f64) -> f64 {
+pub fn rcm_damage(s: &FinalStats, defense: f64, blade_multiplier: f64, magic_additive: f64, multiplier: f64) -> f64 {
     let hit = WITHER_IMPACT_BASE
-        * (1.0 + cata_stat_boost)
+        * blade_multiplier
         * (1.0 + (s.intelligence / 100.0) * WITHER_IMPACT_SCALING)
         * (1.0 + s.ability_damage / 100.0)
         * (1.0 + magic_additive / 100.0)

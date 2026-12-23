@@ -1678,6 +1678,26 @@ test('dual wield: a second Prosecute Hyperion with Execute costs the full first 
   assert.ok(!availableUpgrades(next, ctx, prices).some((u) => u.label.startsWith('Dual wield')));
 });
 
+test('clear set: master stars and the medallion raise Wither Impact base damage, and Dominance counts', () => {
+  const w = weightsFor('mage', null, 'rcm');
+  const dmg = (over, { masterStars = 0, medal = false, ...prof } = {}) => {
+    const ctx = makeContext({ cls: 'mage', cataLevel: 50, combatLevel: 60, resource, mode: 'rcm', secrets: 50000, ...over });
+    const l = buildLoadout(profile([{ ...scrolled(newItem('HYPERION', resource)), masterStars }], prof), ctx, w);
+    if (medal) l.owned.add('GENERAL_MEDALLION');
+    const r = evaluate(l, ctx, w);
+    const s = r.stats.wither;
+    return r.wither / ((1 + (s.intelligence / 100) * 0.3) * (1 + s.abilityDamage / 100));
+  };
+  close(dmg({}), 10000 * 6.35 * 3.1);
+  close(dmg({}, { masterStars: 5 }), 10000 * 6.6 * 3.1);
+  close(dmg({}, { medal: true }), 10000 * 6.4 * 3.1);
+  // Master stars do nothing in Normal Mode.
+  close(dmg({ floorMode: 'normal' }, { masterStars: 5 }), 10000 * 6.35 * 3.1);
+  // Thorn X: +15% more additive. Power Dragon (bosses) does nothing on clear mobs.
+  close(dmg({}, { shards: { THORN: 10 } }), 10000 * 6.35 * 3.25);
+  close(dmg({}, { shards: { POWER_DRAGON: 10 } }), 10000 * 6.35 * 3.1);
+});
+
 test('clear set: Implosion Belt x1.25, F7 lists no master stars, no enrichment swaps; power stones cost 9', () => {
   const res = new Map([...resource, ['IMPLOSION_BELT', { id: 'IMPLOSION_BELT', name: 'Implosion Belt', category: 'BELT', tier: 'EPIC', stats: { DEFENSE: 70 } }]]);
   const ctx = makeContext({ cls: 'mage', cataLevel: 50, mageLevel: 50, combatLevel: 60, mode: 'rcm', resource: res });

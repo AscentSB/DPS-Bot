@@ -1117,6 +1117,39 @@ fn fabled_and_rcm_enchants() {
 }
 
 #[test]
+fn rcm_master_stars_medallion_and_dominance() {
+    let res = res();
+    let dmg = |floor: FloorMode, stars: i32, medal: bool, shards: &[(&str, f64)]| {
+        let mut w = World::new(
+            mk_ctx(Class::Mage, 50.0, &res, |i| {
+                i.mode = Mode::Rcm;
+                i.floor_mode = floor;
+                i.combat_level = 60.0;
+                i.secrets = 50000.0;
+            }),
+            weights_for(Class::Mage, None, Mode::Rcm, floor),
+        );
+        let blade = with(scrolled(new_it(&res, "HYPERION")), |i| i.master_stars = stars as _);
+        let mut l = w.build(&[blade], &[], shards, &[]);
+        if medal {
+            l.owned.insert("GENERAL_MEDALLION");
+        }
+        let r = w.eval(&l);
+        let s = r.stats[0];
+        r.wither() / ((1.0 + (s.intelligence / 100.0) * 0.3) * (1.0 + s.ability_damage / 100.0))
+    };
+    use FloorMode::*;
+    close(dmg(Master, 0, false, &[]), 10000.0 * 6.35 * 3.1);
+    close(dmg(Master, 5, false, &[]), 10000.0 * 6.6 * 3.1);
+    close(dmg(Master, 0, true, &[]), 10000.0 * 6.4 * 3.1);
+    // Master stars do nothing in Normal Mode.
+    close(dmg(Normal, 5, false, &[]), 10000.0 * 6.35 * 3.1);
+    // Thorn X: +15% more additive. Power Dragon (bosses) does nothing on clear mobs.
+    close(dmg(Master, 0, false, &[("THORN", 10.0)]), 10000.0 * 6.35 * 3.25);
+    close(dmg(Master, 0, false, &[("POWER_DRAGON", 10.0)]), 10000.0 * 6.35 * 3.1);
+}
+
+#[test]
 fn rcm_enchant_list_and_floor_toggle() {
     let res = with_items(
         &base_resource(),

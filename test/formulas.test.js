@@ -91,15 +91,15 @@ test('mage beam multipliers scale the beam', () => {
   close(mageDamage(s, 0, 1.5), mageDamage(s, 0) * 1.5);
 });
 
-test('RCM Wither Impact: 10,000 x cata boost x intelligence (0.3 scaling) x ability damage x magic additive', () => {
+test('RCM Wither Impact: 10,000 x blade multiplier x intelligence (0.3 scaling) x ability damage x magic additive', () => {
   const s = { intelligence: 1000, abilityDamage: 50 };
   // 10000 x 1 x (1 + 3) x 1.5 = 60,000.
-  close(rcmDamage(s, 0, 0), 60000);
-  close(rcmDamage(s, 0, 0, 100), 120000);
-  close(rcmDamage(s, 0, 0, 0, 1.05), 63000);
-  // Cata boost 4.85: 60,000 x 5.85 = 351,000. No soft cap: big casts stay whole.
-  close(rcmDamage(s, 0, 4.85), 351000);
-  close(rcmDamage({ intelligence: 20000, abilityDamage: 0 }, 0, 4.85), 10000 * 5.85 * 61);
+  close(rcmDamage(s, 0, 1), 60000);
+  close(rcmDamage(s, 0, 1, 100), 120000);
+  close(rcmDamage(s, 0, 1, 0, 1.05), 63000);
+  // Catacombs 50, no stars: 60,000 x 5.85 = 351,000. No soft cap: big casts stay whole.
+  close(rcmDamage(s, 0, 5.85), 351000);
+  close(rcmDamage({ intelligence: 20000, abilityDamage: 0 }, 0, 5.85), 10000 * 5.85 * 61);
 });
 
 test('mage gets no overload: crit chance above 100% adds nothing to the beam', () => {

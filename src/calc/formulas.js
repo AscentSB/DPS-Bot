@@ -166,11 +166,12 @@ export function mageDamage(s, defense, multiplier = 1) {
   return expectedHit(s, defense) * multiplier * (MAGE_BEAM_BASE + MAGE_BEAM_PER_INTELLIGENCE * (s.intelligence ?? 0));
 }
 
-// Mage RCM: one Wither Impact cast. Base 10,000 x (1 + Catacombs stat boost), intelligence at 0.3 scaling,
+// Mage RCM: one Wither Impact cast. Base 10,000 x the blade's dungeon multiplier (Catacombs, stars, master stars and
+// General's Medallion, like the blade's own stats), intelligence at 0.3 scaling,
 // ability damage, magic additive damage (pet perks, Combat Warrior; weapon enchants do not count) and
 // multiplicative buffs (Loving chestplate 1.05x).
-export function rcmDamage(s, defense, cataStatBoost, magicAdditive = 0, multiplier = 1) {
-  const hit = WITHER_IMPACT_BASE * (1 + cataStatBoost)
+export function rcmDamage(s, defense, bladeMultiplier, magicAdditive = 0, multiplier = 1) {
+  const hit = WITHER_IMPACT_BASE * bladeMultiplier
     * (1 + ((s.intelligence ?? 0) / 100) * WITHER_IMPACT_SCALING)
     * (1 + (s.abilityDamage ?? 0) / 100)
     * (1 + magicAdditive / 100) * multiplier;

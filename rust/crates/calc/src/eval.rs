@@ -761,13 +761,15 @@ pub fn evaluate_with_base(
         if rcm {
             // One Wither Impact cast against a clear mob.
             let has_blade = weapon.is_some_and(|w| w.has_wi);
+            // The base damage scales like the blade's own stats: Catacombs, stars, master stars (Master Mode) and the medallion.
+            let blade_multiplier = g.weapon.map_or(0.0, |w| model.dungeon_flat(w, variant));
             let loving = if g.armor.get(CHESTPLATE).is_some_and(|c| model.flags(c).loving) { LOVING_ABILITY_MULTIPLIER } else { 1.0 };
             let implosion = if g.equipment.get(BELT).is_some_and(|c| model.flags(c).implosion_belt) { IMPLOSION_BELT_MULTIPLIER } else { 1.0 };
             result.damage[t] = if has_blade {
                 rcm_damage(
                     &base,
                     0.0,
-                    cata_boost(ctx.cata_level),
+                    blade_multiplier,
                     buckets[t].get(Stat::MagicAdditive) + ctx.d.class_additive_damage,
                     loving * implosion,
                 )

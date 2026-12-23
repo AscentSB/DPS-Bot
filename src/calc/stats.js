@@ -976,9 +976,12 @@ function evaluateWith(loadout, ctx, activeExtras) {
     if (isRcm(ctx)) {
       // One Wither Impact cast against a clear mob (casts per second do not change with gear).
       const blade = hasWitherImpact(loadout.weapon);
+      // The base damage scales like the blade's own stats: Catacombs, stars, master stars (Master Mode) and the medallion.
+      const masterStars = ctx.floorMode === 'normal' ? 0 : loadout.weapon?.masterStars ?? 0;
+      const bladeMultiplier = dungeonMultiplier(ctx.cataLevel, MAX_STARS, masterStars, secretDigitFor(main, ctx));
       const loving = loadout.armor.CHESTPLATE?.reforge === 'loving' ? LOVING_ABILITY_MULTIPLIER : 1;
       const implosion = loadout.equipment.BELT?.id === IMPLOSION_BELT_ID ? IMPLOSION_BELT_MULTIPLIER : 1;
-      result[target] = blade ? rcmDamage(base, 0, cataBoost(ctx.cataLevel), buckets[target].magicAdditive + classAdditiveDamage(ctx), loving * implosion) : 0;
+      result[target] = blade ? rcmDamage(base, 0, bladeMultiplier, buckets[target].magicAdditive + classAdditiveDamage(ctx), loving * implosion) : 0;
       result.stats[target] = base;
       continue;
     }

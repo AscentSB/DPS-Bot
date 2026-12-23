@@ -125,16 +125,16 @@ fn mage_beam_multipliers_scale_the_beam() {
 
 #[test]
 fn rcm_wither_impact() {
-    // 10,000 x cata boost x intelligence (0.3 scaling) x ability damage x magic additive
+    // 10,000 x blade multiplier x intelligence (0.3 scaling) x ability damage x magic additive
     let s = FinalStats { intelligence: 1000.0, ability_damage: 50.0, ..Default::default() };
     // 10000 x 1 x (1 + 3) x 1.5 = 60,000.
-    close6(rcm_damage(&s, 0.0, 0.0, 0.0, 1.0), 60000.0);
-    close6(rcm_damage(&s, 0.0, 0.0, 100.0, 1.0), 120000.0);
-    close6(rcm_damage(&s, 0.0, 0.0, 0.0, 1.05), 63000.0);
-    // Cata boost 4.85: 60,000 x 5.85 = 351,000. No soft cap: big casts stay whole.
-    close6(rcm_damage(&s, 0.0, 4.85, 0.0, 1.0), 351000.0);
+    close6(rcm_damage(&s, 0.0, 1.0, 0.0, 1.0), 60000.0);
+    close6(rcm_damage(&s, 0.0, 1.0, 100.0, 1.0), 120000.0);
+    close6(rcm_damage(&s, 0.0, 1.0, 0.0, 1.05), 63000.0);
+    // Catacombs 50, no stars: 60,000 x 5.85 = 351,000. No soft cap: big casts stay whole.
+    close6(rcm_damage(&s, 0.0, 5.85, 0.0, 1.0), 351000.0);
     close6(
-        rcm_damage(&FinalStats { intelligence: 20000.0, ability_damage: 0.0, ..Default::default() }, 0.0, 4.85, 0.0, 1.0),
+        rcm_damage(&FinalStats { intelligence: 20000.0, ability_damage: 0.0, ..Default::default() }, 0.0, 5.85, 0.0, 1.0),
         10000.0 * 5.85 * 61.0,
     );
 }

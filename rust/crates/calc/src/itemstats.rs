@@ -263,6 +263,16 @@ impl Model {
         })
     }
 
+    /// Master stars that count: none in Normal Mode.
+    fn master_stars(&self, id: ItemId) -> f64 {
+        if self.floor_mode == FloorMode::Normal { 0.0 } else { self.items[id.index()].state.master_stars as f64 }
+    }
+
+    /// JS `dungeonMultiplier(cataLevel, MAX_STARS, masterStars, secretDigit)` of an item, whatever kind it is.
+    pub fn dungeon_flat(&self, id: ItemId, variant: usize) -> f64 {
+        dungeon_multiplier(self.cata_level, MAX_STARS, self.master_stars(id), self.secret_digit(variant))
+    }
+
     /// The `(flat, crit)` multipliers `scaleBucket` uses for this item, `None` when it is not a dungeon item.
     pub fn scale(&self, id: ItemId, variant: usize) -> Option<(f64, f64)> {
         *self.items[id.index()].variants[variant].scale.get_or_init(|| {
@@ -271,8 +281,8 @@ impl Model {
                 return None;
             }
             let sd = self.secret_digit(variant);
-            let master_stars = if self.floor_mode == FloorMode::Normal { 0.0 } else { e.state.master_stars as f64 };
-            let flat = dungeon_multiplier(self.cata_level, MAX_STARS, master_stars, sd);
+            let master_stars = self.master_stars(id);
+            let flat = self.dungeon_flat(id, variant);
             let crit = dungeon_crit_multiplier(MAX_STARS, master_stars, sd);
             Some((flat, crit))
         })

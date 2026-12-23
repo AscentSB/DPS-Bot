@@ -149,7 +149,7 @@ export const MAGE_INT_BASE = 250;
 export const MAGE_INT_PER_LEVEL = 5;
 
 // Mage RCM (clear set): Wither Impact on a Necron's Blade variant (Hyperion, Astraea, Valkyrie, Scylla).
-// One cast = 10,000 x (1 + Catacombs stat boost) x (1 + intelligence / 100 x 0.3) x (1 + ability damage / 100)
+// One cast = 10,000 x (the blade's dungeon multiplier) x (1 + intelligence / 100 x 0.3) x (1 + ability damage / 100)
 //   x (1 + magic additive / 100). No crits, no strength, no weapon enchants.
 // Source: https://hypixelskyblock.minecraft.wiki/w/Damage_Calculation#Ability_Damage
 export const WITHER_IMPACT_BASE = 10000;
