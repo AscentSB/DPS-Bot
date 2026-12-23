@@ -1499,10 +1499,10 @@ test('Tier Boost: an Epic Ender Dragon with a Tier Boost plays as Legendary; Kat
   assert.ok(availableUpgrades(buy, ctx, p).some((u) => u.label === 'Buy Ender Dragon Pet (Epic, level 100) + Tier Boost'));
 });
 
-test('class bonuses from class level, solo: Archer x(1 + 1.6% per level), Berserker 2 x 40 + 0.75 per level additive, Warrior from Combat', async () => {
+test('class bonuses from class level, solo: Archer x(3 + 1.6% per level), Berserker 2 x 40 + 0.75 per level additive, Warrior from Combat', async () => {
   const { classAdditiveDamage, archerMultiplier } = await import('../src/calc/stats.js');
-  close(archerMultiplier({ cls: 'arch', archerLevel: 50 }), 2.8);
-  close(archerMultiplier({ cls: 'arch', archerLevel: 0 }), 2);
+  close(archerMultiplier({ cls: 'arch', archerLevel: 50 }), 3.8);
+  close(archerMultiplier({ cls: 'arch', archerLevel: 0 }), 3);
   close(archerMultiplier({ cls: 'bers', archerLevel: 50 }), 1);
   close(classAdditiveDamage({ cls: 'arch', combatLevel: 60 }), 210);
   // Berserk class bonus (2 x 40 + 37.5 = 117.5) plus Lust for Blood (1200 at Berserk 50 solo).

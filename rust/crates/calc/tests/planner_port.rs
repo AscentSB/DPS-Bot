@@ -352,7 +352,7 @@ fn class_bonuses() {
         i.archer_level = 50.0;
         i.combat_level = 60.0;
     });
-    close(archer_multiplier_of(&arch), 2.8);
+    close(archer_multiplier_of(&arch), 3.8);
     let bers = mk_ctx(Class::Bers, 50.0, &res, |i| {
         i.archer_level = 50.0;
         i.combat_level = 60.0;

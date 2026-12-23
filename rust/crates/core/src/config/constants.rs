@@ -25,7 +25,8 @@ pub fn class_info(cls: Class) -> &'static ClassInfo {
 }
 
 pub const SOLO_CLASS_MULTIPLIER: f64 = 2.0;
-pub const ARCHER_ARROW_DAMAGE_BASE: f64 = 50.0;
+pub const ARCHER_ARROW_DAMAGE_BASE: f64 = 150.0;
+pub const ARCHER_ARROW_DAMAGE_SOLO: f64 = 50.0;
 pub const ARCHER_ARROW_DAMAGE_PER_LEVEL: f64 = 1.6;
 pub const BERSERK_DAMAGE_BASE: f64 = 40.0;
 pub const BERSERK_DAMAGE_PER_LEVEL: f64 = 0.75;

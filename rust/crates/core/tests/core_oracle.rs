@@ -220,6 +220,7 @@ fn constants() -> Vec<(&'static str, Value)> {
         ("ACCESSORY_CATEGORY", json!(c::ACCESSORY_CATEGORY)),
         ("ARCHER_ARROW_DAMAGE_BASE", n(c::ARCHER_ARROW_DAMAGE_BASE)),
         ("ARCHER_ARROW_DAMAGE_PER_LEVEL", n(c::ARCHER_ARROW_DAMAGE_PER_LEVEL)),
+        ("ARCHER_ARROW_DAMAGE_SOLO", n(c::ARCHER_ARROW_DAMAGE_SOLO)),
         ("ARMOR_REFORGE", json!(c::ARMOR_REFORGE)),
         ("ARMOR_SLOTS", strs(&c::ARMOR_SLOTS)),
         ("ARROW_DAMAGE", obj(vec![("arch", n(c::arrow_damage(Class::Arch))), ("bers", n(c::arrow_damage(Class::Bers)))])),
