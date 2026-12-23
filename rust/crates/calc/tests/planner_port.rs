@@ -655,6 +655,21 @@ fn arcane_airborne_and_torment_shards() {
     close(stats(&[("TAURUS", 10.0), ("MOLTHORN", 10.0)], Class::Mage).global.get0(Stat::AdditiveIntelligence), 0.015);
 }
 
+#[test]
+fn intelligence_elemental_shards() {
+    const ALL: [&str; 5] = ["MIST", "TIDE", "CASCADE", "CRYO", "BLIZZARD"];
+    let intelligence = |ids: &[&str]| {
+        let shards = ids.iter().map(|&k| (k.to_string(), 10.0)).collect();
+        Levels::new(LevelKind::Shards, shards).shard_stats(Class::Mage).global.get0(Stat::Intelligence)
+    };
+    for id in ALL {
+        close(intelligence(&[id]), 10.0);
+    }
+    close(intelligence(&ALL), 50.0);
+    // Starborn boosts every elemental shard.
+    close(intelligence(&["MIST", "TIDE", "CASCADE", "CRYO", "BLIZZARD", "STARBORN"]), 60.0);
+}
+
 fn mk_alloc(cls: Class, split: &[(Stat, f64)], speed_cap_bonus: f64, points: f64, speed: f64, attack_speed: f64, as_mult: f64) -> TuningAllocation {
     let res = res();
     let mut ctx = mk_ctx(cls, 50.0, &res, |_| {});

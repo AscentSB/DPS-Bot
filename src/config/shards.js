@@ -8,12 +8,17 @@
 //   classes  only count for these classes (optional)
 
 export const SHARDS = {
-  // Elemental: +1 strength per level each. Bolt is newer than the M7 archer sheet.
+  // Elemental: +1 strength or intelligence per level each. Bolt is newer than the M7 archer sheet.
   FLASH: { name: 'Flash', attribute: 'light_elemental', rarity: 'COMMON', family: 'elemental', perLevel: { strength: 1 } },
   QUAKE: { name: 'Quake', attribute: 'stone_elemental', rarity: 'UNCOMMON', family: 'elemental', perLevel: { strength: 1 } },
   BOLT: { name: 'Bolt', attribute: 'lightning_elemental', rarity: 'RARE', family: 'elemental', perLevel: { strength: 1 } },
   AERO: { name: 'Aero', attribute: 'wind_elemental', rarity: 'EPIC', family: 'elemental', perLevel: { strength: 1 } },
   TEMPEST: { name: 'Tempest', attribute: 'storm_elemental', rarity: 'LEGENDARY', family: 'elemental', perLevel: { strength: 1 } },
+  MIST: { name: 'Mist', attribute: 'fog_elemental', rarity: 'COMMON', family: 'elemental', perLevel: { intelligence: 1 } },
+  TIDE: { name: 'Tide', attribute: 'water_elemental', rarity: 'UNCOMMON', family: 'elemental', perLevel: { intelligence: 1 } },
+  CASCADE: { name: 'Cascade', attribute: 'torrent_elemental', rarity: 'RARE', family: 'elemental', perLevel: { intelligence: 1 } },
+  CRYO: { name: 'Cryo', attribute: 'frost_elemental', rarity: 'EPIC', family: 'elemental', perLevel: { intelligence: 1 } },
+  BLIZZARD: { name: 'Blizzard', attribute: 'snow_elemental', rarity: 'LEGENDARY', family: 'elemental', perLevel: { intelligence: 1 } },
   STARBORN: { name: 'Starborn', attribute: 'echo_of_elemental', rarity: 'LEGENDARY', echo: 'elemental', perLevel: { echo: 0.02 } },
 
   // Unlimited Power / Energy / Torment: +0.1% strength / crit damage / intelligence per level. Torment was called

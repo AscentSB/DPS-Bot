@@ -191,6 +191,25 @@ test('Taurus raises intelligence, Molthorn boosts it, and it only helps Mage', (
   assert.ok(gain('arch', 'DUPLICO') > gain('arch', 'BLUEBIRD'));
 });
 
+test('intelligence elemental shards add up, Starborn boosts them, and they only help Mage', () => {
+  const all = { MIST: 10, TIDE: 10, CASCADE: 10, CRYO: 10, BLIZZARD: 10 };
+  const total = (cls, shards) => {
+    const ctx = makeContext({ cls, cataLevel: 50, resource });
+    const w = weightsFor(cls);
+    const l = buildLoadout(profile(items([{ id: cls === 'mage' ? 'HYPERION' : 'TERMINATOR' }])), ctx, w);
+    const r = evaluate({ ...l, shards }, ctx, w);
+    return r.wither + r.dragon;
+  };
+  const mage = makeContext({ cls: 'mage', cataLevel: 50, resource });
+  close(shardStats({ shards: all }, mage).global.intelligence, 50);
+  close(shardStats({ shards: { ...all, STARBORN: 10 } }, mage).global.intelligence, 60);
+  for (const id of Object.keys(all)) {
+    close(shardStats({ shards: { [id]: 10 } }, mage).global.intelligence, 10);
+    assert.ok(total('mage', { [id]: 10 }) > total('mage', {}), id);
+  }
+  assert.equal(total('arch', all), total('arch', {}));
+});
+
 test('Ragnarock grants 1.5x its strength, and Chimera copies the active pet', () => {
   const ctx = makeContext({ cls: 'arch', cataLevel: 50, resource });
   const w = weightsFor('arch');
