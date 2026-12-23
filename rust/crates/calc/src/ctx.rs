@@ -199,6 +199,9 @@ pub struct Ctx {
     pub collections: Option<Collections>,
     pub any_chest: bool,
     pub no_clear_boots: bool,
+    /// JS `singleBoss(ctx)` (0 = wither, 1 = dragon): Mage LCM (Master Mode) with one boss picked has one gear set, tuned
+    /// for that boss. `build_loadout` sets it (the JS sets `ctx.weights` there).
+    pub single_boss: Option<usize>,
     /// JS `ctx.bloodChalice`: Handy Blood Chalice toggled on (only set by its profile upgrade row).
     pub blood_chalice: bool,
     pub resource: Arc<Resource>,
@@ -262,6 +265,7 @@ impl Ctx {
             collections: init.collections,
             any_chest: init.any_chest,
             no_clear_boots: init.no_clear_boots,
+            single_boss: None,
             blood_chalice: false,
             resource: init.resource,
             d: Arc::new(placeholder_derived()),
@@ -305,10 +309,20 @@ impl Ctx {
         self.d.rcm
     }
 
-    /// JS `hasDragonSet(ctx)`: Mage LCM in Master Mode can swap gear for the dragons.
+    /// JS `ctx.weights = weights`, for `singleBoss(ctx)`.
+    pub fn set_weights(&mut self, weights: &Weights) {
+        let lcm_master = self.cls == Class::Mage && self.mode != Mode::Rcm && self.floor_mode != FloorMode::Normal;
+        self.single_boss = match (weights.wither == 0.0, weights.dragon == 0.0) {
+            (true, _) if lcm_master => Some(1),
+            (_, true) if lcm_master => Some(0),
+            _ => None,
+        };
+    }
+
+    /// JS `hasDragonSet(ctx)`: Mage LCM in Master Mode can swap gear for the dragons, unless one boss is picked.
     #[inline]
     pub fn has_dragon_set(&self) -> bool {
-        self.cls == Class::Mage && self.mode != Mode::Rcm && self.floor_mode != FloorMode::Normal
+        self.cls == Class::Mage && self.mode != Mode::Rcm && self.floor_mode != FloorMode::Normal && self.single_boss.is_none()
     }
 
     /// JS `maxedCollections(ctx)`.

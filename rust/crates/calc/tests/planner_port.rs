@@ -8,7 +8,7 @@ use dps_calc::*;
 use dps_core::config::accessories::{FREE_POWERS, POWERS};
 use dps_core::config::constants::*;
 use dps_core::config::upgrades::EXTRA_UPGRADES;
-use dps_core::kinds::{Class, FloorMode, Mode};
+use dps_core::kinds::{Class, FloorMode, Mode, Target};
 use dps_core::model::{Cake, ItemInfo, ItemState, Pet, PetProfile, ProfileStats, Resource, Tuning, Weights};
 use dps_core::stat::Stat;
 use serde_json::{json, Value};
@@ -784,6 +784,30 @@ fn an_overloaded_hit_gets_stronger_with_every_overload_level() {
         let crit_damage = (100.0 + r.stats[0].crit_damage) / (100.0 + one.stats[0].crit_damage);
         close(r.damage[0] / one.damage[0], (1.0 + level as f64 / 10.0) / 1.1 * crit_damage);
     }
+}
+
+#[test]
+fn one_boss_picked_means_one_gear_set() {
+    let res = res();
+    let run = |target: Option<Target>| {
+        let mut ctx = mk_ctx(Class::Mage, 50.0, &res, |i| i.mage_level = 50.0);
+        let w = weights_for(Class::Mage, target, Mode::Lcm, FloorMode::Master);
+        let mut model = Model::new(&ctx);
+        let blade = |key: &str| with(new_it(&res, "HYPERION"), |i| enchants(i, &[(key, 7)]));
+        let items = vec![blade("smite"), blade("ender_slayer")];
+        let member = dps_core::model::Member { items, cata_level: 50, mage_level: 50, ..Default::default() };
+        let l = build_loadout(&mut model, &mut ctx, w, &member);
+        let key = model.item(l.weapon.unwrap()).enchants.keys().next().unwrap().clone();
+        (key, l.dragon_gear.is_some(), Evaluator::new(&model, &ctx, w).evaluate(&l).damage)
+    };
+    let (_, two_sets, both) = run(None);
+    assert!(two_sets);
+    let (key, two_sets, dragon) = run(Some(Target::Dragon));
+    assert_eq!((key.as_str(), two_sets), ("ender_slayer", false));
+    close(dragon[1], both[1]);
+    let (key, two_sets, wither) = run(Some(Target::Wither));
+    assert_eq!((key.as_str(), two_sets), ("smite", false));
+    close(wither[0], both[0]);
 }
 
 #[test]

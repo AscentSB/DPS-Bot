@@ -80,6 +80,7 @@ fn accessory_rank(item: &ItemState) -> i32 {
 
 /// JS `buildLoadout(profile, ctx, weights)`. Like the JS it stores the chosen leftover tuning split on the context.
 pub fn build_loadout(model: &mut Model, ctx: &mut Ctx, weights: Weights, member: &Member) -> Loadout {
+    ctx.set_weights(&weights);
     let cls = ctx.cls;
     let weapon_cats = class_weapon_categories(cls);
     let items = &member.items;

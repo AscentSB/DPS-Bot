@@ -15,7 +15,7 @@ import { ITEM_UPGRADES } from '../config/itemUpgrades.js';
 import { ITEM_STATS } from '../config/itemStats.js';
 import {
   evaluate, weightedGain, loadoutKey, baseItemStats, isDungeon, isWeaponCategory, itemRarity, canRecomb, allReforges,
-  getReforge, reforgeAppliesTo, gemStat, accessorySuperseded, accessoryFamily, accessoryFamilyRank, accessoryChainPosition, hasWitherImpact, statRarity, itemContribution, shardLevel, totalAccessoryPower, selectPet, dpsPets, gearView, isRcm, flatStrength,
+  getReforge, reforgeAppliesTo, gemStat, accessorySuperseded, accessoryFamily, accessoryFamilyRank, accessoryChainPosition, hasWitherImpact, statRarity, itemContribution, shardLevel, totalAccessoryPower, selectPet, dpsPets, gearView, isRcm, singleBoss, flatStrength,
 } from './stats.js';
 import { PET_ITEMS, BUY_RARITIES, TIER_BOOST_ID, KAT_UPGRADES, KAT_LEVEL_DISCOUNT, KAT_FLOWER_ID, GOLDEN_DRAGON_BANK_CAP, GOLD_COLLECTION_DIGITS } from '../config/pets.js';
 import { allPetTypes, petTiers, petStats, maxPetLevel, effectiveTier } from '../lib/pets.js';
@@ -102,9 +102,10 @@ function excludedItem(id, ctx) {
 const BALLOON_SNAKE_ID = 'BALLOON_SNAKE';
 
 // Mage LCM (Master Mode) can swap to a second weapon, armor or equipment for the dragons. loadout.dragonGear
-// { weapon, armor, equipment } holds only the slots that differ from the main set (null when nothing does).
+// { weapon, armor, equipment } holds only the slots that differ from the main set (null when nothing does). With one
+// boss picked there is nothing to swap for, so there is one set.
 export function hasDragonSet(ctx) {
-  return ctx.cls === 'mage' && ctx.mode !== 'rcm' && ctx.floorMode !== 'normal';
+  return ctx.cls === 'mage' && ctx.mode !== 'rcm' && ctx.floorMode !== 'normal' && !singleBoss(ctx);
 }
 
 const slotGroup = (slot) => (ARMOR_SLOTS.includes(slot) ? 'armor' : 'equipment');
@@ -205,6 +206,8 @@ function score(loadout, ctx, weights) {
 
 // Profile -> starting loadout. Picks the best owned item for each slot (two passes so slots settle).
 export function buildLoadout(profile, ctx, weights) {
+  // Set first: with one boss picked, Mage has one gear set (singleBoss).
+  ctx.weights = weights;
   const { items = [], pets = [], shards = {}, perks = {} } = profile;
   const weaponCats = CLASS_WEAPON_CATEGORIES[ctx.cls];
   // Pets are assumed level 100 (Golden Dragon 200).

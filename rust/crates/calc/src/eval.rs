@@ -637,10 +637,15 @@ fn tuned(
     view_weapon: Option<ItemId>,
     targets: &[usize],
 ) -> (f64, TuningAllocation) {
-    let speed_target = if targets.len() == 1 { targets[0] } else { 0 };
+    let speed_target = ctx.single_boss.unwrap_or(if targets.len() == 1 { targets[0] } else { 0 });
     let speed_before = pre.speeds[speed_target];
     // F7 has no dragons, so the dragon pet's attack speed never sets the points.
-    let fought: &[usize] = if ctx.floor_mode == FloorMode::Normal && targets.len() > 1 { &[0] } else { targets };
+    let fought: &[usize] = match ctx.single_boss {
+        Some(0) => &[0],
+        Some(_) => &[1],
+        None if ctx.floor_mode == FloorMode::Normal && targets.len() > 1 => &[0],
+        None => targets,
+    };
     // Attack speed only matters for shortbows (shots per second) and the mage beam.
     let needs_attack_speed = (ctx.cls == Class::Mage && !ctx.d.rcm)
         || view_weapon.and_then(|w| model.flags(w).shot_ticks).is_some_and(|t| t != 0.0 && !t.is_nan());

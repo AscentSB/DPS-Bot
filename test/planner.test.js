@@ -1482,6 +1482,25 @@ test('Mage LCM: a dragon set weapon counts per target (Smite blade for withers, 
   assert.equal(buildLoadout(profile(owned), arch, weightsFor('arch', null, 'lcm')).dragonGear ?? null, null);
 });
 
+test('Mage LCM with one boss picked: one gear set, picked and tuned for that boss', () => {
+  const owned = items([{ id: 'HYPERION', enchants: { smite: 7 } }, { id: 'HYPERION', enchants: { ender_slayer: 7 } }]);
+  const run = (target) => {
+    const ctx = makeContext({ cls: 'mage', cataLevel: 50, mageLevel: 50, combatLevel: 60, resource });
+    const weights = weightsFor('mage', target, 'lcm');
+    const l = buildLoadout(profile(owned), ctx, weights);
+    return { l, r: evaluate(l, ctx, weights) };
+  };
+  const both = run(null);
+  const dragon = run('dragon');
+  assert.equal(dragon.l.weapon.enchants.ender_slayer, 7);
+  assert.equal(dragon.l.dragonGear ?? null, null);
+  close(dragon.r.dragon, both.r.dragon);
+  const wither = run('wither');
+  assert.equal(wither.l.weapon.enchants.smite, 7);
+  assert.equal(wither.l.dragonGear ?? null, null);
+  close(wither.r.wither, both.r.wither);
+});
+
 test('dual wield: a second Prosecute Hyperion with Execute costs the full first copy, adds 50% additive, doubles later upgrades', () => {
   const ctx = makeContext({ cls: 'mage', cataLevel: 50, mageLevel: 50, combatLevel: 60, resource });
   const weights = weightsFor('mage', null, 'lcm');
