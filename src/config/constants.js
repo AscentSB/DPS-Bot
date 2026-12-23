@@ -100,7 +100,8 @@ export const EXTRA_SPEED = 0;
 // bowDamage only counts while holding a bow.
 export const DUNGEON_POTION = { strength: 40, critChance: 20, critDamage: 30, bowDamage: 50, speed: 15 };
 
-// Attack speed: tuning fills attack speed up to ATTACK_SPEED_CAP first (before speed and crit).
+// Attack speed: tuning first buys the fastest hit rate it can reach (before speed and crit), and nothing counts past
+// ATTACK_SPEED_CAP.
 // Shortbows fire every ceil(shotTicks / (1 + AS/100)) ticks.
 export const ATTACK_SPEED_CAP = 100;
 export const TICKS_PER_SECOND = 20;

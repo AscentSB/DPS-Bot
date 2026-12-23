@@ -243,7 +243,30 @@ pub struct TuningAllocation {
     pub dps_points: f64,
 }
 
-/// JS `tuningAllocation(points, speed, ctx, attackSpeed, asMult)`; `speed_cap_bonus` is `ctx.speedCapBonus ?? 0`.
+/// JS `usefulAttackSpeedPoints(points, bucket, weapon, ctx)`: the points that make the weapon hit faster, at most
+/// `points`. Hits land on whole ticks, so points between two ticks (or past the last one) add nothing.
+fn useful_attack_speed_points(model: &Model, ctx: &Ctx, points: f64, bucket: &Bucket, weapon: Option<ItemId>) -> f64 {
+    let per_point = TUNING_PER_POINT_ATTACK_SPEED * (1.0 + bucket.get(Stat::AdditiveAttackSpeed));
+    let now = attack_speed_of(bucket);
+    let rate = |n: f64| volleys_per_second(model, weapon, now + n * per_point, ctx);
+    let best = rate(points);
+    if !(best > rate(0.0)) {
+        return 0.0;
+    }
+    let (mut lo, mut hi) = (0.0, points);
+    while hi - lo > 1.0 {
+        let mid = ((lo + hi) / 2.0).floor();
+        if rate(mid) >= best {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    hi
+}
+
+/// JS `tuningAllocation(points, speed, ctx, attackSpeed, asMult, usefulPoints)`; `speed_cap_bonus` is
+/// `ctx.speedCapBonus ?? 0`.
 pub fn tuning_allocation(
     points: f64,
     speed: f64,
@@ -251,11 +274,14 @@ pub fn tuning_allocation(
     speed_cap_bonus: f64,
     attack_speed: f64,
     as_mult: f64,
+    useful_points: Option<f64>,
 ) -> TuningAllocation {
-    let as_points = jsmath::min(
-        points,
-        jsmath::max(0.0, ((ATTACK_SPEED_CAP - attack_speed) / (TUNING_PER_POINT_ATTACK_SPEED * as_mult) - 1e-9).ceil()),
-    );
+    let as_points = useful_points.unwrap_or_else(|| {
+        jsmath::min(
+            points,
+            jsmath::max(0.0, ((ATTACK_SPEED_CAP - attack_speed) / (TUNING_PER_POINT_ATTACK_SPEED * as_mult) - 1e-9).ceil()),
+        )
+    });
     let left = points - as_points;
     // The cap is dungeon speed (over 100 counts for 2/3), so points fill the stat sheet up to sheetSpeedFor(cap).
     let target = sheet_speed_for(ctx.speed_cap() + speed_cap_bonus);
@@ -613,34 +639,19 @@ fn tuned(
 ) -> (f64, TuningAllocation) {
     let speed_target = if targets.len() == 1 { targets[0] } else { 0 };
     let speed_before = pre.speeds[speed_target];
-    let as_need = |b: &Bucket| {
-        (ATTACK_SPEED_CAP - attack_speed_of(b)) / (TUNING_PER_POINT_ATTACK_SPEED * (1.0 + b.get(Stat::AdditiveAttackSpeed)))
-    };
     // F7 has no dragons, so the dragon pet's attack speed never sets the points.
     let fought: &[usize] = if ctx.floor_mode == FloorMode::Normal && targets.len() > 1 { &[0] } else { targets };
-    let mut binding = fought[0];
-    if fought.len() > 1 {
-        let mut best = as_need(&pre.buckets[binding]);
-        for &t in fought {
-            let v = as_need(&pre.buckets[t]);
-            if v > best {
-                binding = t;
-                best = v;
-            }
-        }
-    }
     // Attack speed only matters for shortbows (shots per second) and the mage beam.
     let needs_attack_speed = (ctx.cls == Class::Mage && !ctx.d.rcm)
         || view_weapon.and_then(|w| model.flags(w).shot_ticks).is_some_and(|t| t != 0.0 && !t.is_nan());
     let speed_cap_bonus = pre.pets[speed_target].and_then(|p| p.special.speed_cap_bonus).unwrap_or(0.0);
-    let alloc = tuning_allocation(
-        pre.tuning_points,
-        speed_before,
-        ctx,
-        speed_cap_bonus,
-        if needs_attack_speed { attack_speed_of(&pre.buckets[binding]) } else { ATTACK_SPEED_CAP },
-        1.0 + pre.buckets[binding].get(Stat::AdditiveAttackSpeed),
-    );
+    let attack_speed_points = if needs_attack_speed {
+        fought.iter().map(|&t| useful_attack_speed_points(model, ctx, pre.tuning_points, &pre.buckets[t], view_weapon)).fold(0.0, f64::max)
+    } else {
+        0.0
+    };
+    let alloc =
+        tuning_allocation(pre.tuning_points, speed_before, ctx, speed_cap_bonus, ATTACK_SPEED_CAP, 1.0, Some(attack_speed_points));
     for &t in targets {
         let b = &mut pre.buckets[t];
         b.add_one(Stat::AttackSpeed, alloc.attack_speed, 1.0);

@@ -87,7 +87,7 @@ export const DEFAULT_POWER = { arch: 'silky', bers: 'silky', mage: 'sighted' };
 // Every 10 Accessory Power grants 1 tuning point.
 export const AP_PER_TUNING_POINT = 10;
 export const TUNING_PER_POINT = { strength: 1, critDamage: 1, critChance: 0.2, intelligence: 2, speed: 1.5, attackSpeed: 0.3 };
-// Tuning order: attack speed up to ATTACK_SPEED_CAP (0.3 per point), then speed up to SPEED_CAP
+// Tuning order: attack speed up to the fastest hit rate in reach (0.3 per point), then speed up to SPEED_CAP
 // (1.5 per point), then the rest to crit chance / crit damage (by the profile's split).
 // Profile tuning keys -> stat keys.
 export const TUNING_KEYS = {

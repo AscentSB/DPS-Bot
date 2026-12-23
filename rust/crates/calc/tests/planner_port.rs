@@ -642,7 +642,7 @@ fn mk_alloc(cls: Class, split: &[(Stat, f64)], speed_cap_bonus: f64, points: f64
     let res = res();
     let mut ctx = mk_ctx(cls, 50.0, &res, |_| {});
     ctx.set_tuning_split(Some(split.to_vec()));
-    tuning_allocation(points, speed, &ctx, speed_cap_bonus, attack_speed, as_mult)
+    tuning_allocation(points, speed, &ctx, speed_cap_bonus, attack_speed, as_mult, None)
 }
 
 #[test]
@@ -690,7 +690,7 @@ fn mage_rcm_tuning() {
     });
     assert!(ctx.is_rcm());
     ctx.set_tuning_split(None);
-    let t = tuning_allocation(100.0, 620.0, &ctx, 0.0, 100.0, 1.0);
+    let t = tuning_allocation(100.0, 620.0, &ctx, 0.0, 100.0, 1.0, None);
     assert_eq!(t.speed_points, 54.0);
     close(t.dps[..t.dps_len].iter().find(|(k, _)| *k == Stat::Intelligence).unwrap().1, 92.0);
     let wt = weights_for(Class::Mage, None, Mode::Rcm, FloorMode::Master);
@@ -1199,6 +1199,43 @@ fn gold_collection_row_counts_pet_item_chimera_and_ragnarock() {
         row(&mut w, Some("ANTIQUE_REMEDIES"), &[hype(&chim), rag(&chim)]),
         label(", +238.9 with Antique Remedies, Chimera and Ragnarock")
     );
+}
+
+#[test]
+fn tuning_only_spends_attack_speed_points_that_hit_faster() {
+    // Attack speed `a` on the weapon (stat / 1.5: 5 stars raise it) and `n` Mythic accessories for tuning points.
+    let run = |cls: Class, id: &str, a: f64, n: usize| {
+        let bag: Vec<String> = (0..n).map(|i| format!("TEST_CHARM_{i}")).collect();
+        let mut extra: Vec<Value> = bag.iter().map(|b| json!({"id":b,"name":b,"category":"ACCESSORY","tier":"MYTHIC"})).collect();
+        let base = &base_resource()[id];
+        let mut weapon = serde_json::to_value(base).unwrap();
+        weapon["stats"]["ATTACK_SPEED"] = json!(a / 1.5);
+        extra.push(weapon);
+        let res = with_items(&base_resource(), extra);
+        let mut w = World::new(mk_ctx(cls, 50.0, &res, |_| {}), weights(cls));
+        let items: Vec<ItemState> = std::iter::once(id).chain(bag.iter().map(String::as_str)).map(|i| new_it(&res, i)).collect();
+        let l = w.build(&items, &[], &[], &[]);
+        let r = w.eval(&l);
+        let speed = r.attack_speeds[0];
+        let rate = |s: f64| dps_calc::eval::volleys_per_second(&w.model, l.weapon, s, &w.ctx);
+        let before = speed - 0.3 * r.tuning.attack_speed;
+        (r.tuning.attack_speed, before, speed, rate(speed), rate(speed - 0.3), r.tuning.speed + r.tuning.dps)
+    };
+    // Mage: the beam is at its fastest (4 per second) from 81.8 attack speed.
+    let (points, before, ..) = run(Class::Mage, "HYPERION", 85.0, 40);
+    assert!((81.9..100.0).contains(&before), "{before}");
+    assert_eq!(points, 0.0);
+    let (points, before, _, rate, rate_below, spare) = run(Class::Mage, "HYPERION", 60.0, 60);
+    assert!(before < 81.8 && points > 0.0 && spare > 0.0);
+    close(rate, 4.0);
+    assert!(rate_below < 4.0);
+    // Terminator: the last tick needs all 100.
+    let (_, before, speed, ..) = run(Class::Arch, "TERMINATOR", 80.0, 60);
+    assert!(before < 100.0 && (100.0..100.3).contains(&speed), "{speed}");
+    // Too few points for the next tick (66.7 to 100 attack speed): none are spent.
+    let (points, before, .., spare) = run(Class::Arch, "TERMINATOR", 68.0, 8);
+    assert!(before > 66.7 && before + 0.3 * spare < 100.0, "{before}");
+    assert_eq!(points, 0.0);
 }
 
 #[test]

@@ -1372,6 +1372,52 @@ test('mage (LCM): the beam fires faster with attack speed; tuning skips intellig
   assert.ok(e.stats.wither.intelligence >= 0);
 });
 
+test('tuning only spends attack speed points that make the weapon hit faster', async () => {
+  const { volleysPerSecond } = await import('../src/calc/stats.js');
+  // Attack speed `as` on the weapon (stat / 1.5: 5 stars raise it) and `n` Mythic accessories for tuning points.
+  const run = (cls, id, as, n) => {
+    const bag = Array.from({ length: n }, (_, i) => `TEST_CHARM_${i}`);
+    const res = new Map([...resource, [id, { ...resource.get(id), stats: { ...resource.get(id).stats, ATTACK_SPEED: as / 1.5 } }],
+      ...bag.map((a) => [a, { id: a, name: a, category: 'ACCESSORY', tier: 'MYTHIC' }])]);
+    const ctx = makeContext({ cls, cataLevel: 50, resource: res });
+    const w = weightsFor(cls);
+    const l = buildLoadout(profile([newItem(id, res), ...bag.map((a) => newItem(a, res))]), ctx, w);
+    const r = evaluate(l, ctx, w);
+    const rate = (speed) => volleysPerSecond(l.weapon, speed, ctx);
+    return { points: r.tuning.attackSpeed, spare: r.tuning.speed + r.tuning.dps, as: r.attackSpeeds.wither, before: r.attackSpeeds.wither - 0.3 * r.tuning.attackSpeed, rate };
+  };
+  // Mage: the beam is at its fastest (4 per second) from 81.8 attack speed.
+  const fast = run('mage', 'HYPERION', 85, 40);
+  assert.ok(fast.before >= 81.9 && fast.before < 100, fast.before);
+  assert.equal(fast.points, 0);
+  const slow = run('mage', 'HYPERION', 60, 60);
+  assert.ok(slow.before < 81.8 && slow.points > 0 && slow.spare > 0);
+  close(slow.rate(slow.as), 4);
+  assert.ok(slow.rate(slow.as - 0.3) < 4);
+  // Terminator: the last tick needs all 100.
+  const bow = run('arch', 'TERMINATOR', 80, 60);
+  assert.ok(bow.before < 100 && bow.as >= 100 && bow.as < 100.3, bow.as);
+  // Too few points for the next tick (66.7 to 100 attack speed): none are spent.
+  const stuck = run('arch', 'TERMINATOR', 68, 8);
+  assert.ok(stuck.before > 66.7 && stuck.before + 0.3 * stuck.spare < 100, stuck.before);
+  assert.equal(stuck.points, 0);
+});
+
+test('Mage keeps a Tier Boosted Ender Dragon when the beam is at its fastest, below 100 attack speed too', () => {
+  const pet = { type: 'ENDER_DRAGON', tier: 'EPIC', heldItem: 'PET_ITEM_TIER_BOOST' };
+  const active = (as) => {
+    const res = new Map([...resource, ['HYPERION', { ...resource.get('HYPERION'), stats: { ...resource.get('HYPERION').stats, ATTACK_SPEED: as / 1.5 } }]]);
+    const ctx = makeContext({ cls: 'mage', cataLevel: 50, resource: res });
+    const w = weightsFor('mage');
+    const l = buildLoadout(profile([newItem('HYPERION', res)], { pets: [pet] }), ctx, w);
+    return { pet: l.activePets.dragon, as: evaluate(l, ctx, w).attackSpeeds.dragon };
+  };
+  const fast = active(76);
+  assert.ok(fast.as > 81.9 && fast.as < 100, fast.as);
+  assert.equal(fast.pet?.type, 'ENDER_DRAGON');
+  assert.equal(active(20).pet, null);
+});
+
 test("Chimera on a mage weapon copies the pet's stats, boosted by stars and cata (attack speed stars only)", () => {
   const ctx = makeContext({ cls: 'mage', cataLevel: 50, resource });
   const w = weightsFor('mage');

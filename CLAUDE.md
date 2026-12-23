@@ -27,7 +27,7 @@ Discord bot (`/dps archer|berserker|mage`) for Hypixel SkyBlock M7. It reads a p
 - Dungeon speed: every point over 100 counts for 2/3 (200 -> 167, 300 -> 233). The speed caps (500, Mage boss 450) are dungeon speed, so 500 needs 700 on the stat sheet; tuning fills to that and the reply shows dungeon speed.
 - Defense: Withers 9000, dragons 12500. Archer and Berserker use arrows per volley and attack speed.
 - Boss mobs always take 90% less damage, at any hit size (not "above 1,000,000"). Every target is a boss, so scoring skips it (it never changes the ranking), but the shown "Damage now / after" boss numbers apply it (x0.1, `BOSS_DAMAGE_TAKEN`). RCM (per Wither Impact) hits clear mobs and stays unreduced.
-- Tuning is shared by both bosses and fills attack speed to 100 for whichever needs more. F7 (Mage normal floor) has no dragons, so only the withers count there.
+- Tuning is shared by both bosses and first buys the fastest hit rate in reach for whichever needs more (a Terminator needs 100 attack speed, the Mage beam about 82). Points that do not reach the next tick go to speed and damage instead. Mage may use a Tier Boosted Ender Dragon only if the beam still gets there. F7 (Mage normal floor) has no dragons, so only the withers count there.
 - Sharpness and Smite give 5/10/15/20/30/40/50% (0.23.5, the mob types release; owner confirms VI and VII). Ender Slayer gives the same, and so does Gravity up to VI (Dragon Hunter's new name, NBT key `dragon_hunter`): Airborne mobs, so dragons, on swords and bows (in-game text).
 - The only SkyBlock wiki to trust is https://hypixelskyblock.minecraft.wiki/ (owner, 2026-10-30).
 - Solo Archer Doubleshot: 151% at Archer 50 (1.01 + 1% per level): one extra full-damage arrow plus a 51% chance of another.

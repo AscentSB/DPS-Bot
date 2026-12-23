@@ -214,7 +214,7 @@ fn per_case_picks() {
                 t["mult"].as_f64().unwrap(),
                 t["capBonus"].as_f64().unwrap(),
             );
-            let r = tuning_allocation(points, speed, &s.ctx, cap, a, mult);
+            let r = tuning_allocation(points, speed, &s.ctx, cap, a, mult, None);
             let w = tag(&format!("tuning {points} {speed} {a} {mult} {cap}"));
             errs.check(r.attack_speed == t["stats"]["attackSpeed"].as_f64().unwrap(), || format!("{w} attackSpeed"));
             errs.check(r.speed == t["stats"]["speed"].as_f64().unwrap(), || format!("{w} speed"));

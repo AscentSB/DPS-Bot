@@ -543,11 +543,12 @@ function distribute(stats, points, ctx) {
   for (const [stat, share] of split) addLoose(stats, { [stat]: points * share * (TUNING_PER_POINT[stat] ?? 0) });
 }
 
-// Tuning order: attack speed up to the cap, then speed up to the cap, then DPS stats.
+// Tuning order: attack speed, then speed up to the cap, then DPS stats.
 // speed / attackSpeed: what the player has from everything except tuning (speed as on the stat sheet).
 // asMult: percent boost on attack speed, which also raises what each tuning point gives.
-export function tuningAllocation(points, speed, ctx, attackSpeed = ATTACK_SPEED_CAP, asMult = 1) {
-  const asPoints = Math.min(points, Math.max(0, Math.ceil((ATTACK_SPEED_CAP - attackSpeed) / (TUNING_PER_POINT.attackSpeed * asMult) - 1e-9)));
+// usefulPoints: the attack speed points to spend (usefulAttackSpeedPoints). Without it, attack speed fills to the cap.
+export function tuningAllocation(points, speed, ctx, attackSpeed = ATTACK_SPEED_CAP, asMult = 1, usefulPoints = null) {
+  const asPoints = usefulPoints ?? Math.min(points, Math.max(0, Math.ceil((ATTACK_SPEED_CAP - attackSpeed) / (TUNING_PER_POINT.attackSpeed * asMult) - 1e-9)));
   const left = points - asPoints;
   // The cap is dungeon speed (over 100 counts for 2/3), so points fill the stat sheet up to sheetSpeedFor(cap).
   const target = sheetSpeedFor(speedCap(ctx?.cls, ctx?.mode) + (ctx?.speedCapBonus ?? 0));
@@ -690,22 +691,38 @@ function rawStats(loadout, ctx, activeExtras) {
   return w;
 }
 
+// Points that make the weapon hit faster against `bucket`, at most `points`. Hits land on whole ticks, so points between
+// two ticks (or past the last one) add nothing: the Mage beam is at its fastest from 81.8 attack speed, not 100.
+function usefulAttackSpeedPoints(points, bucket, weapon, ctx) {
+  const perPoint = TUNING_PER_POINT.attackSpeed * (1 + bucket.additiveAttackSpeed);
+  const now = attackSpeedOf(bucket);
+  const rate = (n) => volleysPerSecond(weapon, now + n * perPoint, ctx);
+  const best = rate(points);
+  if (!(best > rate(0))) return 0;
+  let lo = 0;
+  let hi = points;
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (rate(mid) >= best) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+}
+
 // Spend one set's tuning points (attack speed for whichever of `targets` needs more, then speed, then DPS stats)
 // and add them to its buckets.
 function tuned({ buckets, acc, pets, speeds }, loadout, c, targets) {
   // The whole run's tuning is set for the withers' pet; a dragon set's for the dragon pet.
   const speedTarget = targets.length === 1 ? targets[0] : 'wither';
   const speedBeforeTuning = speeds[speedTarget];
-  const asNeed = (b) => (ATTACK_SPEED_CAP - attackSpeedOf(b)) / (TUNING_PER_POINT.attackSpeed * (1 + b.additiveAttackSpeed));
   // F7 has no dragons, so the dragon pet's attack speed never sets the points.
   const fought = c.floorMode === 'normal' && targets.length > 1 ? targets.filter((t) => t !== 'dragon') : targets;
-  const binding = fought.reduce((a, t) => (asNeed(buckets[t]) > asNeed(buckets[a]) ? t : a), fought[0]);
   // Attack speed only matters for shortbows (shots per second) and the mage beam; otherwise no points go to it.
   const needsAttackSpeed = (c.cls === 'mage' && !isRcm(c)) || Boolean(ITEM_STATS[loadout.weapon?.id]?.shotTicks);
   // Black Cat raises the speed cap, so the speed target goes up with it.
   const speedCapBonus = pets[speedTarget]?.special?.speedCapBonus ?? 0;
-  const tuning = tuningAllocation(acc.tuningPoints, speedBeforeTuning, { ...c, speedCapBonus },
-    needsAttackSpeed ? attackSpeedOf(buckets[binding]) : ATTACK_SPEED_CAP, 1 + buckets[binding].additiveAttackSpeed);
+  const attackSpeedPoints = needsAttackSpeed ? Math.max(...fought.map((t) => usefulAttackSpeedPoints(acc.tuningPoints, buckets[t], loadout.weapon, c))) : 0;
+  const tuning = tuningAllocation(acc.tuningPoints, speedBeforeTuning, { ...c, speedCapBonus }, undefined, undefined, attackSpeedPoints);
   for (const t of targets) addInto(buckets[t], tuning.stats);
   return { buckets, ap: acc.ap, speed: speedBeforeTuning + tuning.stats.speed, tuning };
 }
@@ -1060,8 +1077,9 @@ export function selectPet(loadout, ctx, weights) {
     for (const pet of pool.length ? pool : candidates) {
       // Weighted over both bosses: tuning is shared, so a pet for one boss can change the other.
       const r = evaluate({ ...loadout, activePets: { ...activePets, [target]: pet } }, ctx, weights);
-      // Mage can only use a Tier Boosted Ender Dragon if attack speed still reaches the cap some other way.
-      if (ctx.cls === 'mage' && pet?.type === 'ENDER_DRAGON' && pet.heldItem === TIER_BOOST_ID && r.attackSpeeds[target] < ATTACK_SPEED_CAP) continue;
+      // Mage can only use a Tier Boosted Ender Dragon if the beam still reaches its fastest rate some other way.
+      if (ctx.cls === 'mage' && pet?.type === 'ENDER_DRAGON' && pet.heldItem === TIER_BOOST_ID
+        && volleysPerSecond(null, r.attackSpeeds[target], ctx) < volleysPerSecond(null, ATTACK_SPEED_CAP, ctx)) continue;
       const score = r.wither * weights.wither + r.dragon * weights.dragon;
       if (score > bestScore) { bestScore = score; best = pet; }
     }
