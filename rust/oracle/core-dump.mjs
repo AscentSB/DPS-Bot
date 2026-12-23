@@ -176,12 +176,12 @@ for (let i = 0; i < 400; i++) {
   push('blessingEffect', [a1, a2], F.blessingEffect(a1, a2));
   const s = { damage: r(5, 3000), strength: r(0, 15000), critDamage: r(0, 12000), additiveDamage: r(0, 1500), critChance: pick([r(0, 100), r(100, 200), r(200, 300), 100, 200]), intelligence: r(0, 20000), abilityDamage: r(0, 300) };
   const def = pick([0, 9000, 12500]);
-  push('expectedHit', [s, def, true], F.expectedHit(s, def, true));
-  push('expectedHit', [s, def, false], F.expectedHit(s, def, false));
+  push('expectedHit', [s, def, 1 + i % 5], F.expectedHit(s, def, 1 + i % 5));
+  push('expectedHit', [s, def, 0], F.expectedHit(s, def, 0));
   const cm = r(1, 2);
-  push('archerDamage', [s, def, cm, i % 2 === 0], F.archerDamage(s, def, cm, i % 2 === 0));
+  push('archerDamage', [s, def, cm, i % 6], F.archerDamage(s, def, cm, i % 6));
   const bad = r(0, 200); const bm = r(1, 2);
-  push('berserkerDamage', [s, def, bad, bm, i % 3 === 0], F.berserkerDamage(s, def, bad, bm, i % 3 === 0));
+  push('berserkerDamage', [s, def, bad, bm, i % 6], F.berserkerDamage(s, def, bad, bm, i % 6));
   push('mageDamage', [s, def, bm], F.mageDamage(s, def, bm));
   const cb = F.cataBoost(Math.floor(r(0, 55)));
   push('rcmDamage', [s, def, cb, bad, bm], F.rcmDamage(s, def, cb, bad, bm));

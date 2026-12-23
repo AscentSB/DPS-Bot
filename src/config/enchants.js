@@ -49,10 +49,13 @@ export const ENCHANTS = {
   power: { categories: ['BOW'], target: 'global', stats: { additiveDamage: [8, 16, 24, 32, 40, 50, 65] } },
   critical: { categories: SWORDS, target: 'global', stats: { critDamage: [10, 20, 30, 40, 50, 70, 100] } },
   smite: { categories: SWORDS, target: 'wither', clearMobs: true, stats: { additiveDamage: [5, 10, 15, 20, 30, 40, 50] }, conflicts: ['bane_of_arthropods'] },
-  ender_slayer: { categories: SWORDS, target: 'dragon', stats: { additiveDamage: [15, 30, 45, 60, 80, 100, 130] } },
-  dragon_hunter: { categories: ['BOW'], target: 'dragon', stats: { additiveDamage: [8, 16, 24, 32, 40, 50] } },
-  // From the M7 archer sheet: Snipe IV +2% over Snipe III, Overload V +5 crit damage and crit chance.
-  snipe: { categories: ['BOW'], target: 'global', stats: { additiveDamage: [1, 2, 3, 5] } },
+  // Ender Slayer and Gravity give the same per level as Sharpness and Smite. Source: in-game text.
+  ender_slayer: { categories: SWORDS, target: 'dragon', stats: { additiveDamage: [5, 10, 15, 20, 30, 40, 50] } },
+  // Gravity was called Dragon Hunter (the NBT key stayed). It hits Airborne mobs, so M7 dragons, and goes on swords too.
+  dragon_hunter: { name: 'Gravity', categories: [...SWORDS, 'BOW'], target: 'dragon', stats: { additiveDamage: [5, 10, 15, 20, 30, 40] } },
+  // Snipe: +1% per level for every 10 blocks the arrow flies, counted once (10 to 19 blocks).
+  snipe: { categories: ['BOW'], target: 'global', stats: { additiveDamage: [1, 2, 3, 4] } },
+  // Overload also sets how much a hit over 100% crit chance deals: OVERLOAD_PER_LEVEL in constants.js.
   overload: { categories: ['BOW'], target: 'global', stats: { critDamage: [1, 2, 3, 4, 5], critChance: [1, 2, 3, 4, 5] } },
   toxophilite: { categories: ['BOW'], target: 'global', stats: { critChance: [10] } },
   // Duplex: +0.04 arrows per shot per level (+0.2 at V). Ultimate enchant, stored as ultimate_reiterate.

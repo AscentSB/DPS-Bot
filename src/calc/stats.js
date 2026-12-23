@@ -952,7 +952,7 @@ function evaluateWith(loadout, ctx, activeExtras) {
     // Boss DPS for a set of final stats.
     const bossDps = (s) => {
       // Crit chance over 100% (overload) only counts with the Overload enchant on the bow.
-      const overload = isBow(loadout.weapon) && (loadout.weapon.enchants?.overload ?? 0) > 0;
+      const overload = isBow(loadout.weapon) ? loadout.weapon.enchants?.overload ?? 0 : 0;
       const hitWith = (m, ol = overload) => (ctx.cls === 'arch' ? archerDamage(s, defense, archerMultiplier(ctx) * m, ol)
         : ctx.cls === 'bers' ? berserkerDamage(s, defense, 0, m, ol)
           : mageDamage(s, defense, m));
@@ -963,7 +963,7 @@ function evaluateWith(loadout, ctx, activeExtras) {
       // Ferocity procs never overload (only normal arrow hits do): crit chance stops at 100% for them.
       if (ctx.cls === 'bers' && target === 'wither') {
         const ferocity = Math.min(FEROCITY_CAP, buckets[target].ferocity * (1 + buckets[target].additiveFerocity));
-        if (ferocity > 0) dmg += FEROCITY_EFFECTIVENESS * (ferocity / 100) * hitWith(fabled * berserkMeleeMultiplier(ctx), false);
+        if (ferocity > 0) dmg += FEROCITY_EFFECTIVENESS * (ferocity / 100) * hitWith(fabled * berserkMeleeMultiplier(ctx), 0);
       }
       // Thunderlord: every 3rd hit adds lightning for a % of the hit.
       const thunder = thunderlordPercent(loadout.weapon);

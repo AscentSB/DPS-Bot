@@ -30,13 +30,20 @@ test('default blessing effect is the floor buff only; Forbidden Blessing and Mim
 
 test('expected hit matches the sheet output, including overload', () => {
   const s = { damage: 2233, strength: 10544.21294, critDamage: 8390.796299, additiveDamage: 807, critChance: 119.9453172 };
-  close(expectedHit(s, 0), 201299506.7, 1e-8);
+  close(expectedHit(s, 0, 5), 201299506.7, 1e-8);
   // Below 100% crit chance: plain expected value.
   const low = { ...s, critChance: 50 };
   const nonCrit = 2233 * (1 + 105.4421294) * (1 + 8.07);
-  close(expectedHit(low, 0), 0.5 * nonCrit * (1 + 83.90796299) + 0.5 * nonCrit);
+  close(expectedHit(low, 0, 5), 0.5 * nonCrit * (1 + 83.90796299) + 0.5 * nonCrit);
   // At 200%+ every hit overloads.
-  close(expectedHit({ ...s, critChance: 250 }, 0), 1.5 * nonCrit * (1 + 83.90796299));
+  close(expectedHit({ ...s, critChance: 250 }, 0, 5), 1.5 * nonCrit * (1 + 83.90796299));
+  // Each Overload level adds 10% to an overloaded hit; without the enchant crit chance stops at 100%.
+  const crit = nonCrit * (1 + 83.90796299);
+  for (const level of [1, 2, 3, 4, 5]) {
+    close(expectedHit({ ...s, critChance: 250 }, 0, level), (1 + level / 10) * crit);
+    close(expectedHit({ ...s, critChance: 130 }, 0, level), 0.7 * crit + 0.3 * (1 + level / 10) * crit);
+  }
+  close(expectedHit({ ...s, critChance: 250 }, 0), crit);
 });
 
 test('catacombs level, boost and dungeon multiplier', () => {
@@ -95,7 +102,7 @@ test('mage gets no overload: crit chance above 100% adds nothing to the beam', (
   close(mageDamage({ ...s, critChance: 250 }, 0), mageDamage({ ...s, critChance: 100 }, 0));
   assert.ok(mageDamage({ ...s, critChance: 100 }, 0) > mageDamage({ ...s, critChance: 90 }, 0));
   // Archer overloads only with the Overload enchant on the bow.
-  assert.ok(archerDamage({ ...s, critChance: 150 }, 0, 1, true) > archerDamage({ ...s, critChance: 100 }, 0, 1, true));
+  assert.ok(archerDamage({ ...s, critChance: 150 }, 0, 1, 1) > archerDamage({ ...s, critChance: 100 }, 0, 1, 1));
   close(archerDamage({ ...s, critChance: 150 }, 0), archerDamage({ ...s, critChance: 100 }, 0));
 });
 

@@ -70,8 +70,8 @@ pub struct ItemFlags {
     pub sa_cloak: bool,
     pub implosion_belt: bool,
     pub dual_wield: bool,
-    /// `isBow && enchants.overload > 0`.
-    pub overload: bool,
+    /// `isBow ? enchants.overload ?? 0 : 0`.
+    pub overload: f64,
     /// JS `fireAspectPercent(item)`.
     pub fire_pct: f64,
     /// JS `firstStrikeAdditive(item)`.
@@ -453,7 +453,7 @@ impl Model {
             sa_cloak: SA_CLOAK_IDS.contains(&st.id.as_str()),
             implosion_belt: st.id == IMPLOSION_BELT_ID,
             dual_wield: st.dual_wield,
-            overload: is_bow && ench("overload") > 0,
+            overload: if is_bow { ench("overload") as f64 } else { 0.0 },
             fire_pct,
             first_strike_add,
             thunder_pct,

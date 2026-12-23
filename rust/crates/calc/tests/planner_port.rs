@@ -746,6 +746,47 @@ fn general_medallion_secret_digits() {
 }
 
 #[test]
+fn ender_slayer_and_gravity_hit_dragons_only() {
+    let res = res();
+    let eval = |cls: Class, id: &str, e: &[(&str, i32)]| {
+        let mut world = World::new(mk_ctx(cls, 50.0, &res, |_| {}), weights(cls));
+        let l = world.build(&[with(new_it(&res, id), |it| enchants(it, e))], &[], &[], &[]);
+        world.eval(&l)
+    };
+    for (cls, id, key, level, dragon) in [
+        (Class::Mage, "HYPERION", "ender_slayer", 6, 40.0),
+        (Class::Mage, "HYPERION", "ender_slayer", 7, 50.0),
+        (Class::Mage, "HYPERION", "dragon_hunter", 6, 40.0),
+        (Class::Arch, "TERMINATOR", "dragon_hunter", 6, 40.0),
+    ] {
+        let (bare, with) = (eval(cls, id, &[]), eval(cls, id, &[(key, level)]));
+        close(with.stats[1].additive_damage - bare.stats[1].additive_damage, dragon);
+        close(with.stats[0].additive_damage, bare.stats[0].additive_damage);
+        close(with.damage[0], bare.damage[0]);
+        assert!(with.damage[1] > bare.damage[1], "{key}");
+    }
+}
+
+#[test]
+fn an_overloaded_hit_gets_stronger_with_every_overload_level() {
+    // A bow with enough crit chance that every hit overloads.
+    let res = with_items(&base_resource(), vec![json!({"id":"TERMINATOR","name":"Terminator","category":"BOW","tier":"LEGENDARY","dungeon_item_conversion_cost":{"essence_type":"DRAGON","amount":300},"stats":{"DAMAGE":310,"STRENGTH":50,"CRITICAL_DAMAGE":250,"CRITICAL_CHANCE":1000}})]);
+    let at = |level: i32| {
+        let mut world = World::new(mk_ctx(Class::Arch, 50.0, &res, |i| i.archer_level = 50.0), weights(Class::Arch));
+        let l = world.build(&[with(new_it(&res, "TERMINATOR"), |it| enchants(it, &[("overload", level)]))], &[], &[], &[]);
+        world.eval(&l)
+    };
+    let one = at(1);
+    assert!(one.stats[0].crit_chance >= 200.0, "{}", one.stats[0].crit_chance);
+    for level in 2..=5 {
+        let r = at(level);
+        // The enchant's own crit damage is worth its share; the rest is the overloaded hit.
+        let crit_damage = (100.0 + r.stats[0].crit_damage) / (100.0 + one.stats[0].crit_damage);
+        close(r.damage[0] / one.damage[0], (1.0 + level as f64 / 10.0) / 1.1 * crit_damage);
+    }
+}
+
+#[test]
 fn ragnarock_and_chimera() {
     let res = res();
     let mut w = World::new(mk_ctx(Class::Arch, 50.0, &res, |_| {}), weights(Class::Arch));
