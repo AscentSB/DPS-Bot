@@ -42,11 +42,13 @@ export const SHARDS = {
   // Faker: dungeon blessings +1% stronger per level.
   MIMIC: { name: 'Mimic', attribute: 'faker', rarity: 'EPIC', perLevel: { blessingShard: 0.01 } },
 
-  // Plain damage attributes.
+  // Plain damage attributes. Thorn also raises ability damage (magicAdditive, for the RCM set).
   POWER_DRAGON: { name: 'Power Dragon', attribute: 'elite', rarity: 'LEGENDARY', perLevel: { additiveDamage: 3 } },
-  SKELETOR: { name: 'Skeletor', attribute: 'deadeye', rarity: 'RARE', classes: ['arch'], perLevel: { additiveDamage: 2.5 } },
-  THORN: { name: 'Thorn', attribute: 'dominance', rarity: 'EPIC', perLevel: { additiveDamage: 1.5 } },
-  BARBARIAN_DUKE_X: { name: 'Barbarian Duke X', attribute: 'warrior', rarity: 'EPIC', classes: ['bers'], perLevel: { additiveDamage: 2.5 } },
+  // Ranged and melee damage. A Berserker's arrows are ranged and its ferocity hits are melee: Skeletor counts on the
+  // arrows (ferocityDamage takes it off the ferocity hits again), Barbarian Duke X on the ferocity hits only.
+  SKELETOR: { name: 'Skeletor', attribute: 'deadeye', rarity: 'RARE', classes: ['arch', 'bers'], perLevel: { additiveDamage: 2.5, ferocityDamage: -2.5 } },
+  THORN: { name: 'Thorn', attribute: 'dominance', rarity: 'EPIC', perLevel: { additiveDamage: 1.5, magicAdditive: 1.5 } },
+  BARBARIAN_DUKE_X: { name: 'Barbarian Duke X', attribute: 'warrior', rarity: 'EPIC', classes: ['bers'], perLevel: { ferocityDamage: 2.5 } },
 };
 
 export const SHARD_MAX_LEVEL = 10;

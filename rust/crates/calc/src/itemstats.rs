@@ -3,9 +3,10 @@
 
 use crate::arena::*;
 use crate::ctx::Ctx;
+use crate::helpers::{item_rarity_of, kill_digits};
 use crate::ids::*;
 use crate::loose::Loose;
-use dps_core::config::accessories::{ENRICHMENT_TUNING_POINTS, POWERS};
+use dps_core::config::accessories::{ENRICHABLE_RARITIES, ENRICHMENT_TUNING_POINTS, POWERS};
 use dps_core::config::constants::*;
 use dps_core::config::enchants::enchant;
 use dps_core::config::gemstones::gem_stat;
@@ -262,6 +263,16 @@ impl Model {
         })
     }
 
+    /// Master stars that count: none in Normal Mode.
+    fn master_stars(&self, id: ItemId) -> f64 {
+        if self.floor_mode == FloorMode::Normal { 0.0 } else { self.items[id.index()].state.master_stars as f64 }
+    }
+
+    /// JS `dungeonMultiplier(cataLevel, MAX_STARS, masterStars, secretDigit)` of an item, whatever kind it is.
+    pub fn dungeon_flat(&self, id: ItemId, variant: usize) -> f64 {
+        dungeon_multiplier(self.cata_level, MAX_STARS, self.master_stars(id), self.secret_digit(variant))
+    }
+
     /// The `(flat, crit)` multipliers `scaleBucket` uses for this item, `None` when it is not a dungeon item.
     pub fn scale(&self, id: ItemId, variant: usize) -> Option<(f64, f64)> {
         *self.items[id.index()].variants[variant].scale.get_or_init(|| {
@@ -270,8 +281,8 @@ impl Model {
                 return None;
             }
             let sd = self.secret_digit(variant);
-            let master_stars = if self.floor_mode == FloorMode::Normal { 0.0 } else { e.state.master_stars as f64 };
-            let flat = dungeon_multiplier(self.cata_level, MAX_STARS, master_stars, sd);
+            let master_stars = self.master_stars(id);
+            let flat = self.dungeon_flat(id, variant);
             let crit = dungeon_crit_multiplier(MAX_STARS, master_stars, sd);
             Some((flat, crit))
         })
@@ -307,7 +318,8 @@ impl Model {
             let mut loose = Loose::new();
             for &item in &counted {
                 ap += self.items[item.index()].flags.ap;
-                if self.items[item.index()].state.enrichment.is_some() {
+                let st = &self.items[item.index()].state;
+                if st.enrichment.is_some() && ENRICHABLE_RARITIES.contains(&item_rarity_of(st)) {
                     enriched += 1.0;
                 }
                 loose.add_loose_from(self.accessory_item_stats(item, variant), 1.0);
@@ -387,6 +399,10 @@ impl Model {
             if let Some((stat, value)) = gem_stat(&g.gem, &g.quality, rarity) {
                 out.global.add_one(stat, value, 1.0);
             }
+        }
+
+        if let Some(o) = item_stats(&st.id).filter(|o| !o.per_kill_digit.is_empty()) {
+            out.global.add_loose(o.per_kill_digit, kill_digits(st));
         }
 
         if weapon {

@@ -218,7 +218,9 @@ fn constants() -> Vec<(&'static str, Value)> {
     );
     vec![
         ("ACCESSORY_CATEGORY", json!(c::ACCESSORY_CATEGORY)),
+        ("ARCHER_ARROW_DAMAGE_BASE", n(c::ARCHER_ARROW_DAMAGE_BASE)),
         ("ARCHER_ARROW_DAMAGE_PER_LEVEL", n(c::ARCHER_ARROW_DAMAGE_PER_LEVEL)),
+        ("ARCHER_ARROW_DAMAGE_SOLO", n(c::ARCHER_ARROW_DAMAGE_SOLO)),
         ("ARMOR_REFORGE", json!(c::ARMOR_REFORGE)),
         ("ARMOR_SLOTS", strs(&c::ARMOR_SLOTS)),
         ("ARROW_DAMAGE", obj(vec![("arch", n(c::arrow_damage(Class::Arch))), ("bers", n(c::arrow_damage(Class::Bers)))])),
@@ -301,6 +303,7 @@ fn constants() -> Vec<(&'static str, Value)> {
         ("LEGION_PER_LEVEL", n(c::LEGION_PER_LEVEL)),
         ("LEGION_PLAYERS", n(c::LEGION_PLAYERS)),
         ("LOVING_ABILITY_MULTIPLIER", n(c::LOVING_ABILITY_MULTIPLIER)),
+        ("LUST_FOR_BLOOD_BASE", n(c::LUST_FOR_BLOOD_BASE)),
         ("LUST_FOR_BLOOD_PER_LEVEL", n(c::LUST_FOR_BLOOD_PER_LEVEL)),
         ("MAGE_ABILITY_DAMAGE_BASE", n(c::MAGE_ABILITY_DAMAGE_BASE)),
         ("MAGE_ABILITY_DAMAGE_PER_5_LEVELS", n(c::MAGE_ABILITY_DAMAGE_PER_5_LEVELS)),
@@ -322,7 +325,7 @@ fn constants() -> Vec<(&'static str, Value)> {
         ("MAX_UPGRADES_LISTED", n(c::MAX_UPGRADES_LISTED as f64)),
         ("NECRON_BLADE_WITHER_MULTIPLIER", n(c::NECRON_BLADE_WITHER_MULTIPLIER)),
         ("NECRON_BOOTS_ID", json!(c::NECRON_BOOTS_ID)),
-        ("OVERLOAD_MULTIPLIER", n(c::OVERLOAD_MULTIPLIER)),
+        ("OVERLOAD_PER_LEVEL", n(c::OVERLOAD_PER_LEVEL)),
         ("PROFILE_CACHE_MS", n(c::PROFILE_CACHE_MS as f64)),
         ("RAGNAROCK_ID", json!(c::RAGNAROCK_ID)),
         ("RAGNAROCK_MULTIPLIER", n(c::RAGNAROCK_MULTIPLIER)),
@@ -633,6 +636,9 @@ fn item_stats() -> Vec<(&'static str, Value)> {
                         opt(&mut v, "arrows", d.arrows, n);
                         opt(&mut v, "shotTicks", d.shot_ticks, n);
                         opt(&mut v, "statMultiplier", d.stat_multiplier, n);
+                        if !d.per_kill_digit.is_empty() {
+                            v.push(("perKillDigit", st(d.per_kill_digit)));
+                        }
                         if !d.per_cata_level.is_empty() {
                             v.push(("perCataLevel", st(d.per_cata_level)));
                         }
@@ -645,6 +651,8 @@ fn item_stats() -> Vec<(&'static str, Value)> {
                     .collect(),
             ),
         ),
+        ("KILL_DIGIT_CAP", n(ist::KILL_DIGIT_CAP)),
+        ("ASSUMED_KILL_DIGITS", n(ist::ASSUMED_KILL_DIGITS)),
         ("MISC_BUFFS", by_class(|cl| cl, misc)),
         ("REFORGE_OVERRIDES", obj(vec![])),
     ]
@@ -694,6 +702,23 @@ fn profile() -> Vec<(&'static str, Value)> {
                 pr::SKILL_BONUSES
                     .iter()
                     .map(|s| (s.skill.to_string(), obj(vec![("max", n(s.max)), ("steps", level_map(s.steps))])))
+                    .collect(),
+            ),
+        ),
+        (
+            "TOGGLED_ACCESSORIES",
+            Value::Array(
+                pr::TOGGLED_ACCESSORIES
+                    .iter()
+                    .map(|t| {
+                        obj(vec![
+                            ("id", json!(t.id)),
+                            ("name", json!(t.name)),
+                            ("stats", st(t.stats)),
+                            ("text", json!(t.text)),
+                            ("slayer", obj(vec![("boss", json!(t.slayer_boss)), ("level", json!(t.slayer_level))])),
+                        ])
+                    })
                     .collect(),
             ),
         ),
@@ -1052,9 +1077,9 @@ fn formulas_match_js() {
             "calcIntelligence" => f::calc_intelligence(x(0), x(1), x(2), x(3), x(4), &blessings_of(&a[5])),
             "calcCritChance" => f::calc_crit_chance(x(0), x(1), x(2)),
             "blessingEffect" => f::blessing_effect(x(0), x(1)),
-            "expectedHit" => f::expected_hit(&stats_of(&a[0]), x(1), a[2].as_bool().unwrap()),
-            "archerDamage" => f::archer_damage(&stats_of(&a[0]), x(1), x(2), a[3].as_bool().unwrap()),
-            "berserkerDamage" => f::berserker_damage(&stats_of(&a[0]), x(1), x(2), x(3), a[4].as_bool().unwrap()),
+            "expectedHit" => f::expected_hit(&stats_of(&a[0]), x(1), x(2)),
+            "archerDamage" => f::archer_damage(&stats_of(&a[0]), x(1), x(2), x(3)),
+            "berserkerDamage" => f::berserker_damage(&stats_of(&a[0]), x(1), x(2), x(3), x(4)),
             "mageDamage" => f::mage_damage(&stats_of(&a[0]), x(1), x(2)),
             "rcmDamage" => f::rcm_damage(&stats_of(&a[0]), x(1), x(2), x(3), x(4)),
             "dungeonMultiplier" => f::dungeon_multiplier(x(0), x(1), x(2), x(3)),

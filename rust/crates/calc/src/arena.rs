@@ -70,8 +70,8 @@ pub struct ItemFlags {
     pub sa_cloak: bool,
     pub implosion_belt: bool,
     pub dual_wield: bool,
-    /// `isBow && enchants.overload > 0`.
-    pub overload: bool,
+    /// `isBow ? enchants.overload ?? 0 : 0`.
+    pub overload: f64,
     /// JS `fireAspectPercent(item)`.
     pub fire_pct: f64,
     /// JS `firstStrikeAdditive(item)`.
@@ -214,6 +214,7 @@ pub(crate) fn hash_state(s: &ItemState) -> u64 {
     }
     s.floor.map(f64::to_bits).hash(&mut h);
     s.stat_boost.map(f64::to_bits).hash(&mut h);
+    s.kills.map(f64::to_bits).hash(&mut h);
     s.dual_wield.hash(&mut h);
     h.finish()
 }
@@ -237,6 +238,7 @@ pub(crate) fn state_eq(a: &ItemState, b: &ItemState) -> bool {
         && a.pet == b.pet
         && a.floor.map(f64::to_bits) == b.floor.map(f64::to_bits)
         && a.stat_boost.map(f64::to_bits) == b.stat_boost.map(f64::to_bits)
+        && a.kills.map(f64::to_bits) == b.kills.map(f64::to_bits)
         && a.dual_wield == b.dual_wield
         && a.enchants.len() == b.enchants.len()
         && a.enchants.iter().zip(b.enchants.iter()).all(|(x, y)| x == y)
@@ -453,7 +455,7 @@ impl Model {
             sa_cloak: SA_CLOAK_IDS.contains(&st.id.as_str()),
             implosion_belt: st.id == IMPLOSION_BELT_ID,
             dual_wield: st.dual_wield,
-            overload: is_bow && ench("overload") > 0,
+            overload: if is_bow { ench("overload") as f64 } else { 0.0 },
             fire_pct,
             first_strike_add,
             thunder_pct,

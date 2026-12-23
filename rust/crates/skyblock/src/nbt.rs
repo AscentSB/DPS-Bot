@@ -7,6 +7,7 @@
 //! arrays and compounds are objects (JS key order: integer-like keys first, ascending).
 
 use base64::Engine;
+use dps_core::config::item_stats::item_stats;
 use dps_core::drops::drop_base_rarity;
 use dps_core::jsfmt::js_string;
 use dps_core::model::{Gem, Gems, ItemState, PetInfo, Resource};
@@ -513,6 +514,8 @@ pub fn to_item_state(extra: &Compound, resource: &Resource) -> Option<ItemState>
         Some(t) => (Some(t.to_number()), Some(num_or(extra, "baseStatBoostPercentage", 0.0))),
         None => (None, None),
     };
+    // The item's own kill counter (Blood God Crest and Sigil).
+    let kills = item_stats(&id).is_some_and(|d| !d.per_kill_digit.is_empty()).then(|| num_or(extra, "blood_god_kills", 0.0));
     Some(ItemState {
         category: info.and_then(|i| i.category.clone()),
         name,
@@ -534,6 +537,7 @@ pub fn to_item_state(extra: &Compound, resource: &Resource) -> Option<ItemState>
         pet: pet_info(extra),
         floor,
         stat_boost,
+        kills,
         dual_wield: false,
         id,
     })
@@ -664,5 +668,20 @@ mod tests {
         assert_eq!(g.slots["JASPER_0"], Gem { gem: "JASPER".into(), quality: "PERFECT".into() });
         assert_eq!(g.slots["COMBAT_0"], Gem { gem: "SAPPHIRE".into(), quality: "FLAWLESS".into() });
         assert_eq!(g.unlocked, ["COMBAT_0"]);
+    }
+
+    #[test]
+    fn kill_counter_is_read_for_blood_god_items_only() {
+        let read = |id: &str, kills: Option<f64>| {
+            let mut extra = Compound::default();
+            extra.insert("id".into(), Nbt::Str(id.into()));
+            if let Some(k) = kills {
+                extra.insert("blood_god_kills".into(), Nbt::Num(k));
+            }
+            to_item_state(&extra, &Resource::default()).unwrap().kills
+        };
+        assert_eq!(read("BLOOD_GOD_CREST", Some(188_469.0)), Some(188_469.0));
+        assert_eq!(read("BLOOD_GOD_SIGIL", None), Some(0.0));
+        assert_eq!(read("HYPERION", Some(5.0)), None);
     }
 }

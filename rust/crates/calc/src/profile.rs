@@ -1,18 +1,20 @@
 //! `profileUpgrades` (src/calc/upgrades.js): the next level of each profile stat source, ranked by % damage gained.
 
 use crate::eval::{weighted_gain, EvalResult};
-use crate::helpers::{accessory_superseded, new_item};
+use crate::helpers::{accessory_superseded, kill_digits, new_item};
 use crate::parts::{title_case, title_lower};
 use crate::pick::Evaluator;
 use crate::{Ctx, Loadout, Model};
 use dps_core::config::constants::{ACCESSORY_CATEGORY, CATA_STAT_BONUS, COMBAT_MAX_LEVEL, WOLF_SLAYER_SPEED_LEVELS};
 use dps_core::config::enchants::enchant;
-use dps_core::config::item_stats::item_stats;
+use dps_core::config::item_stats::{item_stats, KILL_DIGIT_CAP};
 use dps_core::config::pets::{pet_item, GOLDEN_DRAGON_BANK_CAP, GOLD_COLLECTION_DIGITS};
-use dps_core::config::profile::{BLOOD_CHALICE_FEROCITY, BLOOD_CHALICE_ID, BLOOD_CHALICE_SLAYER_BOSS, BLOOD_CHALICE_SLAYER_LEVEL, HARP_SONGS, SB_STRENGTH_EVERY, SKILL_BONUSES, SLAYER_BONUSES, SLAYER_MAX_LEVEL};
+use dps_core::config::profile::{
+    ToggledAccessory, HARP_SONGS, SB_STRENGTH_EVERY, SKILL_BONUSES, SLAYER_BONUSES, SLAYER_MAX_LEVEL, TOGGLED_ACCESSORIES,
+};
 use dps_core::data::{accessory_chain_position, accessory_family};
 use dps_core::jsfmt::{format_coins, js_string, math_round, to_locale_string};
-use dps_core::model::{PriceSource, PriceTables, Weights};
+use dps_core::model::{ItemState, PriceSource, PriceTables, Weights};
 use dps_core::requirements::{meets_requirements, Player};
 use dps_core::stat::Stat;
 use dps_core::text::clean_name;
@@ -147,17 +149,20 @@ pub fn profile_upgrades(
             }
         }
     }
-    // Handy Blood Chalice in the bag: enabling it (+20 ferocity; only Berserker uses ferocity, so only Berserker gains).
-    // Below Enderman Slayer V, the slayer level that unlocks it enables it too.
-    let chalice = !ctx.blood_chalice && model.find_kind(BLOOD_CHALICE_ID).is_some_and(|k| model.bag_get(loadout.accessories, k).is_some());
-    let chalice_slayer = match &ctx.slayers {
-        Some(s) => s.get(BLOOD_CHALICE_SLAYER_BOSS).copied().unwrap_or(0),
-        None => BLOOD_CHALICE_SLAYER_LEVEL,
-    };
-    if chalice && chalice_slayer >= BLOOD_CHALICE_SLAYER_LEVEL {
-        try_ctx(model, &mut rows, format!("Enable Handy Blood Chalice (+{} ferocity, uses Soulflow)", js_string(BLOOD_CHALICE_FEROCITY)), &|c| {
-            c.blood_chalice = true
-        });
+    // Handy Blood Chalice (only Berserker uses ferocity) and Pocket Espresso Machine (Mage) in the bag: enabling them.
+    // Below the slayer level one needs, the level that unlocks it enables it too.
+    let switches: Vec<(u32, &ToggledAccessory)> = TOGGLED_ACCESSORIES
+        .iter()
+        .enumerate()
+        .filter(|(i, t)| {
+            ctx.toggled & (1 << i) == 0 && model.find_kind(t.id).is_some_and(|k| model.bag_get(loadout.accessories, k).is_some())
+        })
+        .map(|(i, t)| (1u32 << i, t))
+        .collect();
+    for &(bit, t) in &switches {
+        if ctx.slayers.as_ref().map_or(true, |s| s.get(t.slayer_boss).copied().unwrap_or(0) >= t.slayer_level) {
+            try_ctx(model, &mut rows, format!("Enable {} ({}, uses Soulflow)", t.name, t.text), &|c| c.toggled |= bit);
+        }
     }
     if let Some(slayers) = &ctx.slayers {
         let mut bosses: Vec<&str> = SLAYER_BONUSES.iter().map(|s| s.boss).collect();
@@ -170,8 +175,10 @@ pub fn profile_upgrades(
                 continue;
             }
             let speed = boss == "wolf" && WOLF_SLAYER_SPEED_LEVELS.contains(&(level + 1));
-            let unlocks_chalice = chalice && boss == BLOOD_CHALICE_SLAYER_BOSS && level + 1 == BLOOD_CHALICE_SLAYER_LEVEL;
-            let note = if unlocks_chalice { " (enable Handy Blood Chalice)" } else { "" };
+            let unlocked: Vec<_> = switches.iter().filter(|(_, t)| t.slayer_boss == boss && t.slayer_level == level + 1).collect();
+            let bits = unlocked.iter().fold(0, |a, (b, _)| a | b);
+            let names: Vec<&str> = unlocked.iter().map(|(_, t)| t.name).collect();
+            let note = if names.is_empty() { String::new() } else { format!(" (enable {})", names.join(" and ")) };
             try_ctx(model, &mut rows, format!("{} Slayer {} → {}{}", title_case(boss), level, level + 1, note), &move |c| {
                 if let Some(s) = &mut c.slayers {
                     s.insert(boss.to_string(), level + 1);
@@ -179,9 +186,7 @@ pub fn profile_upgrades(
                 if speed {
                     c.profile_speed += 1.0;
                 }
-                if unlocks_chalice {
-                    c.blood_chalice = true;
-                }
+                c.toggled |= bits;
             });
         }
     }
@@ -254,6 +259,32 @@ pub fn profile_upgrades(
                     );
                 }
             }
+        }
+    }
+    // Blood God Crest and Sigil: the kills for the next digit on their counter.
+    let bag_items: Vec<crate::ItemId> = model.bag(loadout.accessories).items.to_vec();
+    for id in bag_items {
+        let st = model.item(id).clone();
+        let digits = kill_digits(&st);
+        let strength = item_stats(&st.id).and_then(|d| dps_core::stat::get(d.per_kill_digit, Stat::Strength)).unwrap_or(0.0);
+        if strength == 0.0 || digits >= KILL_DIGIT_CAP {
+            continue;
+        }
+        let kills = 10f64.powi(digits as i32);
+        let label = format!(
+            "{}: {} kill{} (+{} strength)",
+            clean_name(&st.name),
+            to_locale_string(kills),
+            if kills == 1.0 { "" } else { "s" },
+            js_string(strength)
+        );
+        let item = model.intern_item(ItemState { kills: Some(kills), ..st });
+        let mut next = loadout.clone();
+        next.accessories = model.bag_with(loadout.accessories, item);
+        let ev = Evaluator::new(model, ctx, weights);
+        let gain = weighted_gain(&base, &ev.evaluate(&ev.select_pet(&next)), &weights);
+        if gain > 1e-9 {
+            rows.push((label, gain));
         }
     }
     // Quest accessories (soulbound): free ones (no price) and ones an NPC sells for coins (the cost is in the label).

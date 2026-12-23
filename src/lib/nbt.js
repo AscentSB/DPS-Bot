@@ -1,5 +1,6 @@
 import zlib from 'node:zlib';
 import nbt from 'prismarine-nbt';
+import { ITEM_STATS } from '../config/itemStats.js';
 import { dropBaseRarity } from './drops.js';
 
 // Decode a base64, gzipped NBT blob (Hypixel inventory data or auction item_bytes)
@@ -71,6 +72,8 @@ export function toItemState(nbtItem, resource) {
     pet: petInfo(extra),
     // Floor-scaled dungeon items: the floor it dropped on (item_tier) and its stat boost (0-50%). Pricing only.
     ...(extra.item_tier != null ? { floor: Number(extra.item_tier), statBoost: Number(extra.baseStatBoostPercentage ?? 0) } : {}),
+    // The item's own kill counter (Blood God Crest and Sigil).
+    ...(ITEM_STATS[id]?.perKillDigit ? { kills: Number(extra.blood_god_kills ?? 0) } : {}),
   };
 }
 

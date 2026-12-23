@@ -1,6 +1,6 @@
 import {
   BASE_DAMAGE, BLESSINGS, BLESSING_FLAT_PER_LEVEL, BLESSING_PERCENT_PER_LEVEL, BLESSING_FLOOR_BUFF,
-  BASE_CRIT_CHANCE, SKILL_XP_PER_LEVEL, OVERLOAD_MULTIPLIER, MAGE_BEAM_BASE, MAGE_BEAM_PER_INTELLIGENCE,
+  BASE_CRIT_CHANCE, SKILL_XP_PER_LEVEL, OVERLOAD_PER_LEVEL, MAGE_BEAM_BASE, MAGE_BEAM_PER_INTELLIGENCE,
   WITHER_IMPACT_BASE, WITHER_IMPACT_SCALING,
   DUNGEON_BASE, STAR_STEP, MAX_STARS, MASTER_STAR_STEP, SECRET_STEP, SECRET_DIGIT_CAP,
   CATA_STAT_BONUS, CATA_XP_PER_LEVEL,
@@ -133,27 +133,29 @@ export function defenseMultiplier(defense) {
 
 // Expected hit for a given crit chance:
 //   cc <= 100:       crit * cc/100 + noncrit * (1 - cc/100)
-//   100 < cc < 200:  crit * (2 - cc/100) + 1.5 * crit * (cc/100 - 1)     (overload)
-//   cc >= 200:       1.5 * crit
-// overload = false: crit chance stops at 100% and never overloads (Mage, and any weapon without the Overload enchant).
-export function expectedHit(s, defense, overload = true) {
+//   100 < cc < 200:  crit * (2 - cc/100) + mega * crit * (cc/100 - 1)     (overload)
+//   cc >= 200:       mega * crit
+// mega = 1 + 0.1 per Overload level (1.5 at V).
+// overload = 0: crit chance stops at 100% and never overloads (Mage, and any weapon without the Overload enchant).
+export function expectedHit(s, defense, overload = 0) {
   const nonCrit = s.damage * (1 + s.strength / 100) * (1 + s.additiveDamage / 100) * defenseMultiplier(defense);
   const crit = nonCrit * (1 + s.critDamage / 100);
-  const cc = overload ? s.critChance / 100 : Math.min(s.critChance / 100, 1);
+  const cc = overload > 0 ? s.critChance / 100 : Math.min(s.critChance / 100, 1);
   if (cc <= 1) return crit * cc + nonCrit * (1 - cc);
-  if (cc < 2) return crit * (2 - cc) + OVERLOAD_MULTIPLIER * crit * (cc - 1);
-  return OVERLOAD_MULTIPLIER * crit;
+  const mega = 1 + OVERLOAD_PER_LEVEL * overload;
+  if (cc < 2) return crit * (2 - cc) + mega * crit * (cc - 1);
+  return mega * crit;
 }
 
 // Archer. stats: { damage, critDamage, strength, additiveDamage, critChance }. classMultiplier: the Archer class
 // arrow damage buff (multiplicative).
-// overload: the bow has the Overload enchant (crit chance over 100% only counts then).
-export function archerDamage(s, defense, classMultiplier = 1, overload = false) {
+// overload: Overload level on the bow (crit chance over 100% only counts with it).
+export function archerDamage(s, defense, classMultiplier = 1, overload = 0) {
   return expectedHit(s, defense, overload) * classMultiplier;
 }
 
 // Berserker. Same formula as archer, with extra additive damage (class bonuses are added by the caller).
-export function berserkerDamage(s, defense, baseAdditiveDamage = 0, multiplier = 1, overload = false) {
+export function berserkerDamage(s, defense, baseAdditiveDamage = 0, multiplier = 1, overload = 0) {
   return expectedHit({ ...s, additiveDamage: s.additiveDamage + baseAdditiveDamage }, defense, overload) * multiplier;
 }
 
@@ -161,14 +163,15 @@ export function berserkerDamage(s, defense, baseAdditiveDamage = 0, multiplier =
 // gets no overload, so crit chance above 100% is worth nothing). Ability damage does not apply.
 // multiplier: multiplicative melee buffs (Fabled 1.075x, Necron's Blade 1.5x vs withers).
 export function mageDamage(s, defense, multiplier = 1) {
-  return expectedHit(s, defense, false) * multiplier * (MAGE_BEAM_BASE + MAGE_BEAM_PER_INTELLIGENCE * (s.intelligence ?? 0));
+  return expectedHit(s, defense) * multiplier * (MAGE_BEAM_BASE + MAGE_BEAM_PER_INTELLIGENCE * (s.intelligence ?? 0));
 }
 
-// Mage RCM: one Wither Impact cast. Base 10,000 x (1 + Catacombs stat boost), intelligence at 0.3 scaling,
+// Mage RCM: one Wither Impact cast. Base 10,000 x the blade's dungeon multiplier (Catacombs, stars, master stars and
+// General's Medallion, like the blade's own stats), intelligence at 0.3 scaling,
 // ability damage, magic additive damage (pet perks, Combat Warrior; weapon enchants do not count) and
 // multiplicative buffs (Loving chestplate 1.05x).
-export function rcmDamage(s, defense, cataStatBoost, magicAdditive = 0, multiplier = 1) {
-  const hit = WITHER_IMPACT_BASE * (1 + cataStatBoost)
+export function rcmDamage(s, defense, bladeMultiplier, magicAdditive = 0, multiplier = 1) {
+  const hit = WITHER_IMPACT_BASE * bladeMultiplier
     * (1 + ((s.intelligence ?? 0) / 100) * WITHER_IMPACT_SCALING)
     * (1 + (s.abilityDamage ?? 0) / 100)
     * (1 + magicAdditive / 100) * multiplier;

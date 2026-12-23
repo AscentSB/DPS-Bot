@@ -61,13 +61,22 @@ fn expected_hit_matches_the_sheet_output_including_overload() {
         crit_chance: 119.9453172,
         ..Default::default()
     };
-    close(expected_hit(&s, 0.0, true), 201299506.7, 1e-8);
+    close(expected_hit(&s, 0.0, 5.0), 201299506.7, 1e-8);
     // Below 100% crit chance: plain expected value.
     let low = FinalStats { crit_chance: 50.0, ..s };
     let non_crit = 2233.0 * (1.0 + 105.4421294) * (1.0 + 8.07);
-    close6(expected_hit(&low, 0.0, true), 0.5 * non_crit * (1.0 + 83.90796299) + 0.5 * non_crit);
+    close6(expected_hit(&low, 0.0, 5.0), 0.5 * non_crit * (1.0 + 83.90796299) + 0.5 * non_crit);
     // At 200%+ every hit overloads.
-    close6(expected_hit(&FinalStats { crit_chance: 250.0, ..s }, 0.0, true), 1.5 * non_crit * (1.0 + 83.90796299));
+    let at = |crit_chance: f64, level: f64| expected_hit(&FinalStats { crit_chance, ..s }, 0.0, level);
+    let crit = non_crit * (1.0 + 83.90796299);
+    close6(at(250.0, 5.0), 1.5 * crit);
+    // Each Overload level adds 10% to an overloaded hit; without the enchant crit chance stops at 100%.
+    for level in 1..=5 {
+        let level = level as f64;
+        close6(at(250.0, level), (1.0 + level / 10.0) * crit);
+        close6(at(130.0, level), 0.7 * crit + 0.3 * (1.0 + level / 10.0) * crit);
+    }
+    close6(at(250.0, 0.0), crit);
 }
 
 #[test]
@@ -104,8 +113,8 @@ fn accessory_power_multiplier_matches_the_wiki() {
 #[test]
 fn berserker_adds_extra_additive_damage_archer_takes_a_class_multiplier() {
     let s = FinalStats { damage: 10.0, crit_damage: 0.0, strength: 0.0, additive_damage: 0.0, crit_chance: 100.0, ..Default::default() };
-    close6(berserker_damage(&s, 0.0, 115.0, 1.0, false), archer_damage(&s, 0.0, 1.0, false) * 2.15);
-    close6(archer_damage(&s, 0.0, 1.8, false), archer_damage(&s, 0.0, 1.0, false) * 1.8);
+    close6(berserker_damage(&s, 0.0, 115.0, 1.0, 0.0), archer_damage(&s, 0.0, 1.0, 0.0) * 2.15);
+    close6(archer_damage(&s, 0.0, 1.8, 0.0), archer_damage(&s, 0.0, 1.0, 0.0) * 1.8);
 }
 
 #[test]
@@ -116,16 +125,16 @@ fn mage_beam_multipliers_scale_the_beam() {
 
 #[test]
 fn rcm_wither_impact() {
-    // 10,000 x cata boost x intelligence (0.3 scaling) x ability damage x magic additive
+    // 10,000 x blade multiplier x intelligence (0.3 scaling) x ability damage x magic additive
     let s = FinalStats { intelligence: 1000.0, ability_damage: 50.0, ..Default::default() };
     // 10000 x 1 x (1 + 3) x 1.5 = 60,000.
-    close6(rcm_damage(&s, 0.0, 0.0, 0.0, 1.0), 60000.0);
-    close6(rcm_damage(&s, 0.0, 0.0, 100.0, 1.0), 120000.0);
-    close6(rcm_damage(&s, 0.0, 0.0, 0.0, 1.05), 63000.0);
-    // Cata boost 4.85: 60,000 x 5.85 = 351,000. No soft cap: big casts stay whole.
-    close6(rcm_damage(&s, 0.0, 4.85, 0.0, 1.0), 351000.0);
+    close6(rcm_damage(&s, 0.0, 1.0, 0.0, 1.0), 60000.0);
+    close6(rcm_damage(&s, 0.0, 1.0, 100.0, 1.0), 120000.0);
+    close6(rcm_damage(&s, 0.0, 1.0, 0.0, 1.05), 63000.0);
+    // Catacombs 50, no stars: 60,000 x 5.85 = 351,000. No soft cap: big casts stay whole.
+    close6(rcm_damage(&s, 0.0, 5.85, 0.0, 1.0), 351000.0);
     close6(
-        rcm_damage(&FinalStats { intelligence: 20000.0, ability_damage: 0.0, ..Default::default() }, 0.0, 4.85, 0.0, 1.0),
+        rcm_damage(&FinalStats { intelligence: 20000.0, ability_damage: 0.0, ..Default::default() }, 0.0, 5.85, 0.0, 1.0),
         10000.0 * 5.85 * 61.0,
     );
 }
@@ -138,8 +147,8 @@ fn mage_gets_no_overload() {
     close6(mage_damage(&with(250.0), 0.0, 1.0), mage_damage(&with(100.0), 0.0, 1.0));
     assert!(mage_damage(&with(100.0), 0.0, 1.0) > mage_damage(&with(90.0), 0.0, 1.0));
     // Archer overloads only with the Overload enchant on the bow.
-    assert!(archer_damage(&with(150.0), 0.0, 1.0, true) > archer_damage(&with(100.0), 0.0, 1.0, true));
-    close6(archer_damage(&with(150.0), 0.0, 1.0, false), archer_damage(&with(100.0), 0.0, 1.0, false));
+    assert!(archer_damage(&with(150.0), 0.0, 1.0, 1.0) > archer_damage(&with(100.0), 0.0, 1.0, 1.0));
+    close6(archer_damage(&with(150.0), 0.0, 1.0, 0.0), archer_damage(&with(100.0), 0.0, 1.0, 0.0));
 }
 
 #[test]

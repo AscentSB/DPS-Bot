@@ -7,7 +7,7 @@ use crate::stat::Stat;
 #[derive(Clone, Copy, Debug)]
 pub struct ArmorSet {
     pub name: &'static str,
-    /// ITEM_IDs of the set (any slot), in JS order.
+    /// ITEM_IDs of the set (any armor or equipment slot), in JS order.
     pub pieces: &'static [&'static str],
     /// Stats per piece worn (empty when the JS has none).
     pub per_piece: &'static [(Stat, f64)],
@@ -89,5 +89,42 @@ pub static ARMOR_SETS: &[ArmorSet] = &[
         per_piece: &[(Stat::Intelligence, 50.0)],
         full: &[],
         classes: Some(&[Class::Mage]),
+    },
+    ArmorSet {
+        name: "Adaptive (Archer)",
+        pieces: &[
+            "ADAPTIVE_HELMET",
+            "ADAPTIVE_CHESTPLATE",
+            "ADAPTIVE_LEGGINGS",
+            "ADAPTIVE_BOOTS",
+            "STARRED_ADAPTIVE_HELMET",
+            "STARRED_ADAPTIVE_CHESTPLATE",
+            "STARRED_ADAPTIVE_LEGGINGS",
+            "STARRED_ADAPTIVE_BOOTS",
+        ],
+        per_piece: &[(Stat::CritChance, 5.0), (Stat::CritDamage, 15.0)],
+        full: &[],
+        classes: Some(&[Class::Arch]),
+    },
+    ArmorSet {
+        name: "Adaptive Belt (Berserk)",
+        pieces: &["ADAPTIVE_BELT", "STARRED_ADAPTIVE_BELT"],
+        per_piece: &[(Stat::Strength, 10.0)],
+        full: &[],
+        classes: Some(&[Class::Bers]),
+    },
+    ArmorSet {
+        name: "Adaptive Belt (Mage)",
+        pieces: &["ADAPTIVE_BELT", "STARRED_ADAPTIVE_BELT"],
+        per_piece: &[(Stat::Intelligence, 25.0)],
+        full: &[],
+        classes: Some(&[Class::Mage]),
+    },
+    ArmorSet {
+        name: "Adaptive Belt (Archer)",
+        pieces: &["ADAPTIVE_BELT", "STARRED_ADAPTIVE_BELT"],
+        per_piece: &[(Stat::CritChance, 2.0), (Stat::CritDamage, 5.0)],
+        full: &[],
+        classes: Some(&[Class::Arch]),
     },
 ];

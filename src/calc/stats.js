@@ -1,17 +1,17 @@
 import {
   CLASSES, TARGET_DEFENSE, NECRON_BLADE_WITHER_MULTIPLIER, DUAL_WIELD_ADDITIVE, HOT_POTATO, FUMING_POTATO, ART_OF_WAR, RARITIES, SPECIAL_RARITIES,
   ARMOR_SLOTS, CLASS_WEAPON_CATEGORIES, GENERAL_MEDALLION_ID, RAGNAROCK_MULTIPLIER, CHIMERA_PER_LEVEL,
-  LEGION_PER_LEVEL, LEGION_PLAYERS, MAGE_BEAM_TICKS, MAGE_INT_BASE, MAGE_INT_PER_LEVEL, SOLO_CLASS_MULTIPLIER, ARCHER_ARROW_DAMAGE_PER_LEVEL, BERSERK_DAMAGE_BASE, LUST_FOR_BLOOD_PER_LEVEL,
+  LEGION_PER_LEVEL, LEGION_PLAYERS, MAGE_BEAM_TICKS, MAGE_INT_BASE, MAGE_INT_PER_LEVEL, SOLO_CLASS_MULTIPLIER, ARCHER_ARROW_DAMAGE_BASE, ARCHER_ARROW_DAMAGE_SOLO, ARCHER_ARROW_DAMAGE_PER_LEVEL, BERSERK_DAMAGE_BASE, LUST_FOR_BLOOD_BASE, LUST_FOR_BLOOD_PER_LEVEL,
   BERSERK_DAMAGE_PER_LEVEL, WARRIOR_PER_LEVEL, WARRIOR_PER_LEVEL_AFTER_50, COMBAT_CRIT_CHANCE_PER_LEVEL, LEGION_GROUPED_PLAYERS, MAX_STARS, MAX_REFORGE_ITEMS, ATTACK_SPEED_CAP, TICKS_PER_SECOND,
   DOUBLESHOT_BASE, DOUBLESHOT_PER_LEVEL, BASE_SPEED, speedCap, sheetSpeedFor, CLEAR_BOOTS_CLASSES, EXTRA_SPEED, DUNGEON_POTION,
   WITHER_IMPACT_WEAPONS, WITHER_SCROLLS, ULTIMATE_WITHER_SCROLL, SA_CLOAK_IDS, SA_CLOAK_MULTIPLIER, DEFAULT_MAXED_COLLECTIONS, SA_CLOAK_COOLDOWN_S, MAGE_COOLDOWN_REDUCTION_BASE, MAGE_COOLDOWN_REDUCTION_PER_LEVEL, MAGE_COOLDOWN_REDUCTION_MAX, MAGE_ABILITY_DAMAGE_BASE, MAGE_ABILITY_DAMAGE_PER_5_LEVELS, ENCHANTING_ABILITY_DAMAGE_PER_LEVEL, ENCHANTING_MAX_LEVEL, LOVING_ABILITY_MULTIPLIER, IMPLOSION_BELT_ID, IMPLOSION_BELT_MULTIPLIER, FABLED_MULTIPLIER, FEROCITY_EFFECTIVENESS, FEROCITY_CAP, ARROW_DAMAGE, BOSS_SWARM_ENEMIES, RCM_SWARM_ENEMIES, RCM_ENCHANTS, THUNDERLORD_EVERY, MAGE_FIRST_STRIKE_DPS,
 } from '../config/constants.js';
-import { ITEM_STATS, MISC_BUFFS, REFORGE_OVERRIDES } from '../config/itemStats.js';
+import { ITEM_STATS, MISC_BUFFS, REFORGE_OVERRIDES, KILL_DIGIT_CAP, ASSUMED_KILL_DIGITS } from '../config/itemStats.js';
 import { ENCHANTS } from '../config/enchants.js';
 import { GEMSTONES } from '../config/gemstones.js';
 import {
   AP_BY_RARITY, DUNGEON_AP_MULTIPLIER, DOUBLE_AP_ITEMS, POWERS, DEFAULT_POWER, AP_PER_TUNING_POINT,
-  TUNING_PER_POINT, DEFAULT_TUNING_SPLIT, ENRICHMENT_TUNING_POINTS, NO_RECOMB, HATCESSORY, tuningStats,
+  TUNING_PER_POINT, DEFAULT_TUNING_SPLIT, ENRICHMENT_TUNING_POINTS, ENRICHABLE_RARITIES, NO_RECOMB, HATCESSORY, tuningStats,
 } from '../config/accessories.js';
 import { SHARDS } from '../config/shards.js';
 import { EXTRA_UPGRADES } from '../config/upgrades.js';
@@ -20,7 +20,7 @@ import { ARMOR_SETS } from '../config/armorSets.js';
 import { petStats } from '../lib/pets.js';
 import { floorTierIndex, dropStatMultiplier, dropBaseRarity } from '../lib/drops.js';
 import { EXCLUDED_PETS, TIER_BOOST_ID } from '../config/pets.js';
-import { BASE_CRIT_DAMAGE, SKILL_BONUSES, SLAYER_BONUSES, SB_STRENGTH_EVERY, HARP_SONGS, BLOOD_CHALICE_ID, BLOOD_CHALICE_FEROCITY } from '../config/profile.js';
+import { BASE_CRIT_DAMAGE, SKILL_BONUSES, SLAYER_BONUSES, SB_STRENGTH_EVERY, HARP_SONGS, TOGGLED_ACCESSORIES } from '../config/profile.js';
 import REFORGE_DATA from '../data/reforges.json' with { type: 'json' };
 import ACCESSORY_DATA from '../data/accessories.json' with { type: 'json' };
 import {
@@ -180,7 +180,7 @@ function emptyBucket() {
     additiveCritDamage: 0, additiveCritDamage2: 0, multCritDamage: 1,
     additiveCritChance: 0, multCritChance: 1,
     additiveIntelligence: 0, additiveIntelligence2: 0, multIntelligence: 1,
-    blessing: 0, blessingShard: 0, speed: 0, bowDamage: 0, attackSpeed: 0, additiveAttackSpeed: 0, arrows: 0, abilityDamage: 0, magicAdditive: 0, ferocity: 0, additiveFerocity: 0,
+    blessing: 0, blessingShard: 0, speed: 0, bowDamage: 0, attackSpeed: 0, additiveAttackSpeed: 0, arrows: 0, abilityDamage: 0, magicAdditive: 0, ferocity: 0, additiveFerocity: 0, ferocityDamage: 0,
   };
 }
 
@@ -368,6 +368,12 @@ export function itemRawStats(item, ctx, opts) {
   return memo(rawStore, item, itemKey(ctx), () => computeItemRawStats(item, ctx, {}));
 }
 
+// Digits on an item's kill counter that count. A bought one (no counter read) gets ASSUMED_KILL_DIGITS.
+export function killDigits(item) {
+  if (item.kills == null) return ASSUMED_KILL_DIGITS;
+  return item.kills > 0 ? Math.min(String(Math.floor(item.kills)).length, KILL_DIGIT_CAP) : 0;
+}
+
 function computeItemRawStats(item, ctx, { chimeraPetStrength = 0 } = {}) {
   const base = baseItemStats(item.id, ctx.resource, ctx.cls, ctx.cataLevel, ctx.floorMode);
   const out = { global: { ...base.global }, wither: { ...base.wither }, dragon: { ...base.dragon } };
@@ -381,6 +387,9 @@ function computeItemRawStats(item, ctx, { chimeraPetStrength = 0 } = {}) {
   }
 
   for (const { gem, quality } of Object.values(item.gems?.slots ?? {})) addLoose(out.global, gemStat(gem, quality, rarity));
+
+  const perKillDigit = ITEM_STATS[item.id]?.perKillDigit;
+  if (perKillDigit) addLoose(out.global, perKillDigit, killDigits(item));
 
   if (weapon) {
     const potatoes = Math.min(item.hpb ?? 0, HOT_POTATO.max + FUMING_POTATO.max);
@@ -543,11 +552,12 @@ function distribute(stats, points, ctx) {
   for (const [stat, share] of split) addLoose(stats, { [stat]: points * share * (TUNING_PER_POINT[stat] ?? 0) });
 }
 
-// Tuning order: attack speed up to the cap, then speed up to the cap, then DPS stats.
+// Tuning order: attack speed, then speed up to the cap, then DPS stats.
 // speed / attackSpeed: what the player has from everything except tuning (speed as on the stat sheet).
 // asMult: percent boost on attack speed, which also raises what each tuning point gives.
-export function tuningAllocation(points, speed, ctx, attackSpeed = ATTACK_SPEED_CAP, asMult = 1) {
-  const asPoints = Math.min(points, Math.max(0, Math.ceil((ATTACK_SPEED_CAP - attackSpeed) / (TUNING_PER_POINT.attackSpeed * asMult) - 1e-9)));
+// usefulPoints: the attack speed points to spend (usefulAttackSpeedPoints). Without it, attack speed fills to the cap.
+export function tuningAllocation(points, speed, ctx, attackSpeed = ATTACK_SPEED_CAP, asMult = 1, usefulPoints = null) {
+  const asPoints = usefulPoints ?? Math.min(points, Math.max(0, Math.ceil((ATTACK_SPEED_CAP - attackSpeed) / (TUNING_PER_POINT.attackSpeed * asMult) - 1e-9)));
   const left = points - asPoints;
   // The cap is dungeon speed (over 100 counts for 2/3), so points fill the stat sheet up to sheetSpeedFor(cap).
   const target = sheetSpeedFor(speedCap(ctx?.cls, ctx?.mode) + (ctx?.speedCapBonus ?? 0));
@@ -558,7 +568,7 @@ export function tuningAllocation(points, speed, ctx, attackSpeed = ATTACK_SPEED_
 }
 
 // Accessory bag: own stats, Accessory Power, power stats, and how many tuning points it gives (Accessory Power
-// plus one per enriched accessory). One accessory's stats: dungeon accessories get x (1 + cata boost) on every stat except
+// plus one per enriched accessory; Special ones give none). One accessory's stats: dungeon accessories get x (1 + cata boost) on every stat except
 // crit chance and attack speed (no stars or medallion on accessories).
 export function accessoryItemStats(item, ctx) {
   return memo(accStore, item, itemKey(ctx), () => computeAccessoryStats(item, ctx));
@@ -585,7 +595,7 @@ function computeBagStats(loadout, ctx, extraTuningPoints) {
   let enriched = 0;
   for (const item of counted) {
     ap += accessoryPower(item, ctx.resource);
-    if (item.enrichment) enriched++;
+    if (item.enrichment && ENRICHABLE_RARITIES.includes(itemRarity(item))) enriched++;
     addLoose(stats, accessoryItemStats(item, ctx));
   }
   const power = POWERS[loadout.power ?? ctx.power] ?? POWERS[DEFAULT_POWER[ctx.cls]];
@@ -656,7 +666,7 @@ function potionBoost(loadout, ctx) {
 }
 
 function setBonuses(loadout, cls) {
-  const ids = Object.values(loadout.armor).filter(Boolean).map((i) => i.id);
+  const ids = [...Object.values(loadout.armor), ...Object.values(loadout.equipment)].filter(Boolean).map((i) => i.id);
   const out = {};
   for (const s of ARMOR_SETS) {
     if (s.classes && !s.classes.includes(cls)) continue;
@@ -690,22 +700,45 @@ function rawStats(loadout, ctx, activeExtras) {
   return w;
 }
 
+// Points that make the weapon hit faster against `bucket`, at most `points`. Hits land on whole ticks, so points between
+// two ticks (or past the last one) add nothing: the Mage beam is at its fastest from 81.8 attack speed, not 100.
+function usefulAttackSpeedPoints(points, bucket, weapon, ctx) {
+  const perPoint = TUNING_PER_POINT.attackSpeed * (1 + bucket.additiveAttackSpeed);
+  const now = attackSpeedOf(bucket);
+  const rate = (n) => volleysPerSecond(weapon, now + n * perPoint, ctx);
+  const best = rate(points);
+  if (!(best > rate(0))) return 0;
+  let lo = 0;
+  let hi = points;
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (rate(mid) >= best) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+}
+
+// Mage LCM (Master Mode) with one boss picked: that boss, else null. There is one gear set then, tuned for that boss.
+export function singleBoss(ctx) {
+  if (ctx.cls !== 'mage' || isRcm(ctx) || ctx.floorMode === 'normal' || !ctx.weights) return null;
+  return !ctx.weights.wither ? 'dragon' : !ctx.weights.dragon ? 'wither' : null;
+}
+
 // Spend one set's tuning points (attack speed for whichever of `targets` needs more, then speed, then DPS stats)
 // and add them to its buckets.
 function tuned({ buckets, acc, pets, speeds }, loadout, c, targets) {
   // The whole run's tuning is set for the withers' pet; a dragon set's for the dragon pet.
-  const speedTarget = targets.length === 1 ? targets[0] : 'wither';
+  const only = singleBoss(c);
+  const speedTarget = only ?? (targets.length === 1 ? targets[0] : 'wither');
   const speedBeforeTuning = speeds[speedTarget];
-  const asNeed = (b) => (ATTACK_SPEED_CAP - attackSpeedOf(b)) / (TUNING_PER_POINT.attackSpeed * (1 + b.additiveAttackSpeed));
   // F7 has no dragons, so the dragon pet's attack speed never sets the points.
-  const fought = c.floorMode === 'normal' && targets.length > 1 ? targets.filter((t) => t !== 'dragon') : targets;
-  const binding = fought.reduce((a, t) => (asNeed(buckets[t]) > asNeed(buckets[a]) ? t : a), fought[0]);
+  const fought = only ? [only] : c.floorMode === 'normal' && targets.length > 1 ? targets.filter((t) => t !== 'dragon') : targets;
   // Attack speed only matters for shortbows (shots per second) and the mage beam; otherwise no points go to it.
   const needsAttackSpeed = (c.cls === 'mage' && !isRcm(c)) || Boolean(ITEM_STATS[loadout.weapon?.id]?.shotTicks);
   // Black Cat raises the speed cap, so the speed target goes up with it.
   const speedCapBonus = pets[speedTarget]?.special?.speedCapBonus ?? 0;
-  const tuning = tuningAllocation(acc.tuningPoints, speedBeforeTuning, { ...c, speedCapBonus },
-    needsAttackSpeed ? attackSpeedOf(buckets[binding]) : ATTACK_SPEED_CAP, 1 + buckets[binding].additiveAttackSpeed);
+  const attackSpeedPoints = needsAttackSpeed ? Math.max(...fought.map((t) => usefulAttackSpeedPoints(acc.tuningPoints, buckets[t], loadout.weapon, c))) : 0;
+  const tuning = tuningAllocation(acc.tuningPoints, speedBeforeTuning, { ...c, speedCapBonus }, undefined, undefined, attackSpeedPoints);
   for (const t of targets) addInto(buckets[t], tuning.stats);
   return { buckets, ap: acc.ap, speed: speedBeforeTuning + tuning.stats.speed, tuning };
 }
@@ -844,8 +877,8 @@ function bucketsBeforeTuning(loadout, c, activeExtras) {
 
   const acc = accessoryStats(loadout, c, shards.tuningPoints);
   add(acc.stats);
-  // Handy Blood Chalice toggled on (ctx.bloodChalice, only set by its profile upgrade row).
-  if (c.bloodChalice && loadout.accessories.has(BLOOD_CHALICE_ID)) add({ ferocity: BLOOD_CHALICE_FEROCITY });
+  // Accessories toggled on (ctx.toggled, only set by their profile upgrade rows).
+  for (const t of TOGGLED_ACCESSORIES) if (c.toggled?.includes(t.id) && loadout.accessories.has(t.id)) add(t.stats);
   for (const t of TARGETS) if (isBow(gear[t].weapon)) buckets[t].additiveDamage += buckets[t].bowDamage;
   // Speed only has to hit the cap during the clear, so faster clear boots count for speed.
   const bootsSpeed = (item) => (item ? itemContribution(item, c).global.speed ?? 0 : 0);
@@ -863,7 +896,7 @@ export function classAdditiveDamage(ctx) {
   const combat = ctx.combatLevel ?? 0;
   const warrior = WARRIOR_PER_LEVEL * Math.min(combat, 50) + WARRIOR_PER_LEVEL_AFTER_50 * Math.max(0, combat - 50);
   const bersLevel = ctx.berserkLevel ?? 0;
-  const berserk = ctx.cls === 'bers' ? SOLO_CLASS_MULTIPLIER * BERSERK_DAMAGE_BASE + (BERSERK_DAMAGE_PER_LEVEL + LUST_FOR_BLOOD_PER_LEVEL) * bersLevel : 0;
+  const berserk = ctx.cls === 'bers' ? SOLO_CLASS_MULTIPLIER * BERSERK_DAMAGE_BASE + LUST_FOR_BLOOD_BASE + (BERSERK_DAMAGE_PER_LEVEL + LUST_FOR_BLOOD_PER_LEVEL) * bersLevel : 0;
   return warrior + berserk;
 }
 
@@ -872,9 +905,9 @@ export function berserkMeleeMultiplier(ctx) {
   return 1 + (SOLO_CLASS_MULTIPLIER * BERSERK_DAMAGE_BASE + BERSERK_DAMAGE_PER_LEVEL * (ctx.berserkLevel ?? 0)) / 100;
 }
 
-// Archer class arrow damage: a multiplicative buff from Archer level (solo).
+// Archer class arrow damage: a multiplicative buff (150 + 50 solo + 1.6 per level).
 export function archerMultiplier(ctx) {
-  return ctx.cls === 'arch' ? 1 + (SOLO_CLASS_MULTIPLIER * ARCHER_ARROW_DAMAGE_PER_LEVEL * (ctx.archerLevel ?? 0)) / 100 : 1;
+  return ctx.cls === 'arch' ? 1 + (ARCHER_ARROW_DAMAGE_BASE + ARCHER_ARROW_DAMAGE_SOLO + ARCHER_ARROW_DAMAGE_PER_LEVEL * (ctx.archerLevel ?? 0)) / 100 : 1;
 }
 
 export function finalStats(bucket, ctx) {
@@ -943,27 +976,31 @@ function evaluateWith(loadout, ctx, activeExtras) {
     if (isRcm(ctx)) {
       // One Wither Impact cast against a clear mob (casts per second do not change with gear).
       const blade = hasWitherImpact(loadout.weapon);
+      // The base damage scales like the blade's own stats: Catacombs, stars, master stars (Master Mode) and the medallion.
+      const masterStars = ctx.floorMode === 'normal' ? 0 : loadout.weapon?.masterStars ?? 0;
+      const bladeMultiplier = dungeonMultiplier(ctx.cataLevel, MAX_STARS, masterStars, secretDigitFor(main, ctx));
       const loving = loadout.armor.CHESTPLATE?.reforge === 'loving' ? LOVING_ABILITY_MULTIPLIER : 1;
       const implosion = loadout.equipment.BELT?.id === IMPLOSION_BELT_ID ? IMPLOSION_BELT_MULTIPLIER : 1;
-      result[target] = blade ? rcmDamage(base, 0, cataBoost(ctx.cataLevel), buckets[target].magicAdditive + classAdditiveDamage(ctx), loving * implosion) : 0;
+      result[target] = blade ? rcmDamage(base, 0, bladeMultiplier, buckets[target].magicAdditive + classAdditiveDamage(ctx), loving * implosion) : 0;
       result.stats[target] = base;
       continue;
     }
     // Boss DPS for a set of final stats.
     const bossDps = (s) => {
       // Crit chance over 100% (overload) only counts with the Overload enchant on the bow.
-      const overload = isBow(loadout.weapon) && (loadout.weapon.enchants?.overload ?? 0) > 0;
-      const hitWith = (m, ol = overload) => (ctx.cls === 'arch' ? archerDamage(s, defense, archerMultiplier(ctx) * m, ol)
-        : ctx.cls === 'bers' ? berserkerDamage(s, defense, 0, m, ol)
+      const overload = isBow(loadout.weapon) ? loadout.weapon.enchants?.overload ?? 0 : 0;
+      const hitWith = (m, ol = overload, extraAdditive = 0) => (ctx.cls === 'arch' ? archerDamage(s, defense, archerMultiplier(ctx) * m, ol)
+        : ctx.cls === 'bers' ? berserkerDamage(s, defense, extraAdditive, m, ol)
           : mageDamage(s, defense, m));
       let dmg = hitWith(fabled);
       // Ferocity (Berserker vs withers only): each 100 ferocity is one extra hit per arrow, a melee hit, so the
       // Berserk melee bonus multiplies it again on top of the additive. Counted at
       // FEROCITY_EFFECTIVENESS (it lands late on a boss that dies fast). Capped at FEROCITY_CAP.
       // Ferocity procs never overload (only normal arrow hits do): crit chance stops at 100% for them.
+      // ferocityDamage: additive damage that differs from the arrows' (Skeletor is ranged, Barbarian Duke X melee).
       if (ctx.cls === 'bers' && target === 'wither') {
         const ferocity = Math.min(FEROCITY_CAP, buckets[target].ferocity * (1 + buckets[target].additiveFerocity));
-        if (ferocity > 0) dmg += FEROCITY_EFFECTIVENESS * (ferocity / 100) * hitWith(fabled * berserkMeleeMultiplier(ctx), false);
+        if (ferocity > 0) dmg += FEROCITY_EFFECTIVENESS * (ferocity / 100) * hitWith(fabled * berserkMeleeMultiplier(ctx), 0, buckets[target].ferocityDamage);
       }
       // Thunderlord: every 3rd hit adds lightning for a % of the hit.
       const thunder = thunderlordPercent(loadout.weapon);
@@ -1060,8 +1097,9 @@ export function selectPet(loadout, ctx, weights) {
     for (const pet of pool.length ? pool : candidates) {
       // Weighted over both bosses: tuning is shared, so a pet for one boss can change the other.
       const r = evaluate({ ...loadout, activePets: { ...activePets, [target]: pet } }, ctx, weights);
-      // Mage can only use a Tier Boosted Ender Dragon if attack speed still reaches the cap some other way.
-      if (ctx.cls === 'mage' && pet?.type === 'ENDER_DRAGON' && pet.heldItem === TIER_BOOST_ID && r.attackSpeeds[target] < ATTACK_SPEED_CAP) continue;
+      // Mage can only use a Tier Boosted Ender Dragon if the beam still reaches its fastest rate some other way.
+      if (ctx.cls === 'mage' && pet?.type === 'ENDER_DRAGON' && pet.heldItem === TIER_BOOST_ID
+        && volleysPerSecond(null, r.attackSpeeds[target], ctx) < volleysPerSecond(null, ATTACK_SPEED_CAP, ctx)) continue;
       const score = r.wither * weights.wither + r.dragon * weights.dragon;
       if (score > bestScore) { bestScore = score; best = pet; }
     }

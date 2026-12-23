@@ -8,9 +8,12 @@ export const PET_ITEMS = {
   HEPHAESTUS_REMEDIES: { name: 'Hephaestus Remedies', mult: { strength: 2 } },
   // +50% to every pet stat (Crow + Hephaestus Relic + Chimera is an RCM setup: intelligence and ability damage).
   HEPHAESTUS_RELIC: { name: 'Hephaestus Relic', mult: { strength: 1.5, critDamage: 1.5, critChance: 1.5, intelligence: 1.5, speed: 1.5, attackSpeed: 1.5, abilityDamage: 1.5 } },
+  MINOS_RELIC: { name: 'Minos Relic', mult: { strength: 1.333, critDamage: 1.333, critChance: 1.333, intelligence: 1.333, speed: 1.333, attackSpeed: 1.333, abilityDamage: 1.333, ferocity: 1.333 } },
   GOLD_CLAWS: { name: 'Gold Claws', mult: { critDamage: 1.5, critChance: 1.5 } },
   PET_ITEM_SHARPENED_CLAWS_UNCOMMON: { name: 'Sharpened Claws', flat: { critDamage: 15 } },
   PET_ITEM_BIG_TEETH_COMMON: { name: 'Big Teeth', flat: { critChance: 5 } },
+  SERRATED_CLAWS: { name: 'Serrated Claws', flat: { critDamage: 25 } },
+  BIGGER_TEETH: { name: 'Bigger Teeth', flat: { critChance: 10 } },
   PET_ITEM_TEXTBOOK: { name: 'Textbook', mult: { intelligence: 2 } },
   // Plushies: the easiest way to reach 100 attack speed.
   CROCHET_TIGER_PLUSHIE: { name: 'Crochet Tiger Plushie', flat: { attackSpeed: 35 } },

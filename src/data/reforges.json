@@ -3653,8 +3653,8 @@
   ],
   "stats": {}
  },
- "canbeusedtoapplythe": {
-  "name": "Can be used to apply the",
+ "knowledgeable": {
+  "name": "Knowledgeable",
   "stone": "WATERMENS_ENCYCLOPEDIA",
   "types": [
    "ROD"

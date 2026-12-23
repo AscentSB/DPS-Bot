@@ -3,7 +3,7 @@
 
 use crate::arena::Model;
 use crate::ctx::Ctx;
-use crate::eval::{evaluate, EvalResult};
+use crate::eval::{evaluate, volleys_per_second, EvalResult};
 use crate::ids::*;
 use crate::loadout::{Loadout, PetList};
 use crate::memo::{EvalKey, EvalMemo};
@@ -193,13 +193,13 @@ impl<'a> Evaluator<'a> {
                     Some(b) => crate::eval::evaluate_with_base(model, ctx, &work, &extras, skip1, Some(b)),
                     None => self.evaluate(&work),
                 };
-                // Mage can only use a Tier Boosted Ender Dragon if attack speed still reaches the cap some other way.
+                // Mage can only use a Tier Boosted Ender Dragon if the beam still reaches its fastest rate some other way.
                 if ctx.cls == Class::Mage {
                     if let Some(p) = pet {
                         let pp = model.pet(p);
                         if pp.kind == "ENDER_DRAGON"
                             && pp.held_item.as_deref() == Some(TIER_BOOST_ID)
-                            && r.attack_speeds[t] < ATTACK_SPEED_CAP
+                            && volleys_per_second(model, None, r.attack_speeds[t], ctx) < volleys_per_second(model, None, ATTACK_SPEED_CAP, ctx)
                         {
                             continue;
                         }

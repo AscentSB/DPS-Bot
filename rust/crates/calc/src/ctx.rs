@@ -199,8 +199,12 @@ pub struct Ctx {
     pub collections: Option<Collections>,
     pub any_chest: bool,
     pub no_clear_boots: bool,
-    /// JS `ctx.bloodChalice`: Handy Blood Chalice toggled on (only set by its profile upgrade row).
-    pub blood_chalice: bool,
+    /// JS `singleBoss(ctx)` (0 = wither, 1 = dragon): Mage LCM (Master Mode) with one boss picked has one gear set, tuned
+    /// for that boss. `build_loadout` sets it (the JS sets `ctx.weights` there).
+    pub single_boss: Option<usize>,
+    /// JS `ctx.toggled`: accessories switched on, bit `i` = `TOGGLED_ACCESSORIES[i]` (only set by their profile upgrade
+    /// rows).
+    pub toggled: u32,
     pub resource: Arc<Resource>,
     pub d: Arc<CtxDerived>,
     pub tuning_plan: TuningPlan,
@@ -262,7 +266,8 @@ impl Ctx {
             collections: init.collections,
             any_chest: init.any_chest,
             no_clear_boots: init.no_clear_boots,
-            blood_chalice: false,
+            single_boss: None,
+            toggled: 0,
             resource: init.resource,
             d: Arc::new(placeholder_derived()),
             tuning_plan: TuningPlan { len: 0, sinks: [TuneSink { stat: Stat::Strength, share: 0.0, per_point: 0.0 }; 6] },
@@ -305,10 +310,20 @@ impl Ctx {
         self.d.rcm
     }
 
-    /// JS `hasDragonSet(ctx)`: Mage LCM in Master Mode can swap gear for the dragons.
+    /// JS `ctx.weights = weights`, for `singleBoss(ctx)`.
+    pub fn set_weights(&mut self, weights: &Weights) {
+        let lcm_master = self.cls == Class::Mage && self.mode != Mode::Rcm && self.floor_mode != FloorMode::Normal;
+        self.single_boss = match (weights.wither == 0.0, weights.dragon == 0.0) {
+            (true, _) if lcm_master => Some(1),
+            (_, true) if lcm_master => Some(0),
+            _ => None,
+        };
+    }
+
+    /// JS `hasDragonSet(ctx)`: Mage LCM in Master Mode can swap gear for the dragons, unless one boss is picked.
     #[inline]
     pub fn has_dragon_set(&self) -> bool {
-        self.cls == Class::Mage && self.mode != Mode::Rcm && self.floor_mode != FloorMode::Normal
+        self.cls == Class::Mage && self.mode != Mode::Rcm && self.floor_mode != FloorMode::Normal && self.single_boss.is_none()
     }
 
     /// JS `maxedCollections(ctx)`.
@@ -454,7 +469,9 @@ fn derive(ctx: &Ctx) -> CtxDerived {
     let combat = ctx.combat_level;
     let warrior = WARRIOR_PER_LEVEL * jsmath::min(combat, 50.0) + WARRIOR_PER_LEVEL_AFTER_50 * jsmath::max(0.0, combat - 50.0);
     let berserk = if ctx.cls == Class::Bers {
-        SOLO_CLASS_MULTIPLIER * BERSERK_DAMAGE_BASE + (BERSERK_DAMAGE_PER_LEVEL + LUST_FOR_BLOOD_PER_LEVEL) * ctx.berserk_level
+        SOLO_CLASS_MULTIPLIER * BERSERK_DAMAGE_BASE
+            + LUST_FOR_BLOOD_BASE
+            + (BERSERK_DAMAGE_PER_LEVEL + LUST_FOR_BLOOD_PER_LEVEL) * ctx.berserk_level
     } else {
         0.0
     };
@@ -496,7 +513,7 @@ fn derive(ctx: &Ctx) -> CtxDerived {
         maxed_collections: maxed,
         class_additive_damage: warrior + berserk,
         archer_multiplier: if ctx.cls == Class::Arch {
-            1.0 + (SOLO_CLASS_MULTIPLIER * ARCHER_ARROW_DAMAGE_PER_LEVEL * ctx.archer_level) / 100.0
+            1.0 + (ARCHER_ARROW_DAMAGE_BASE + ARCHER_ARROW_DAMAGE_SOLO + ARCHER_ARROW_DAMAGE_PER_LEVEL * ctx.archer_level) / 100.0
         } else {
             1.0
         },

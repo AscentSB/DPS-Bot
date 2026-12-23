@@ -42,6 +42,8 @@ pub enum Stat {
     MagicAdditive,
     Ferocity,
     AdditiveFerocity,
+    /// Additive damage on ferocity hits only (on top of the arrows').
+    FerocityDamage,
     // ---- non-bucket keys ----
     /// Shards: tuning points per level (Hideonbox).
     TuningPoints,
@@ -80,6 +82,7 @@ const NAMES: [&str; Stat::COUNT] = [
     "magicAdditive",
     "ferocity",
     "additiveFerocity",
+    "ferocityDamage",
     "tuningPoints",
     "echo",
     "petCritDamage",
@@ -87,9 +90,9 @@ const NAMES: [&str; Stat::COUNT] = [
 
 impl Stat {
     /// Number of variants.
-    pub const COUNT: usize = 31;
+    pub const COUNT: usize = 32;
     /// Number of bucket keys (the first variants): `emptyBucket()` has exactly these.
-    pub const BUCKET_COUNT: usize = 28;
+    pub const BUCKET_COUNT: usize = 29;
 
     /// Every stat, in declaration order (bucket keys first, in `emptyBucket` order).
     pub const ALL: [Stat; Stat::COUNT] = [
@@ -121,6 +124,7 @@ impl Stat {
         Stat::MagicAdditive,
         Stat::Ferocity,
         Stat::AdditiveFerocity,
+        Stat::FerocityDamage,
         Stat::TuningPoints,
         Stat::Echo,
         Stat::PetCritDamage,
@@ -173,6 +177,7 @@ impl Stat {
             "magicAdditive" => Stat::MagicAdditive,
             "ferocity" => Stat::Ferocity,
             "additiveFerocity" => Stat::AdditiveFerocity,
+            "ferocityDamage" => Stat::FerocityDamage,
             "tuningPoints" => Stat::TuningPoints,
             "echo" => Stat::Echo,
             "petCritDamage" => Stat::PetCritDamage,

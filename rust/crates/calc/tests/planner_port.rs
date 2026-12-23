@@ -8,7 +8,7 @@ use dps_calc::*;
 use dps_core::config::accessories::{FREE_POWERS, POWERS};
 use dps_core::config::constants::*;
 use dps_core::config::upgrades::EXTRA_UPGRADES;
-use dps_core::kinds::{Class, FloorMode, Mode};
+use dps_core::kinds::{Class, FloorMode, Mode, Target};
 use dps_core::model::{Cake, ItemInfo, ItemState, Pet, PetProfile, ProfileStats, Resource, Tuning, Weights};
 use dps_core::stat::Stat;
 use serde_json::{json, Value};
@@ -352,7 +352,7 @@ fn class_bonuses() {
         i.archer_level = 50.0;
         i.combat_level = 60.0;
     });
-    close(archer_multiplier_of(&arch), 1.8);
+    close(archer_multiplier_of(&arch), 3.8);
     let bers = mk_ctx(Class::Bers, 50.0, &res, |i| {
         i.archer_level = 50.0;
         i.combat_level = 60.0;
@@ -360,8 +360,8 @@ fn class_bonuses() {
     });
     close(archer_multiplier_of(&bers), 1.0);
     close(arch.class_additive_damage(), 210.0);
-    // Berserk class bonus (2 x 40 + 37.5 = 117.5) plus Lust for Blood (1200 at Berserk 50 solo).
-    close(bers.class_additive_damage(), 210.0 + 117.5 + 1200.0);
+    // Berserk class bonus (2 x 40 + 37.5 = 117.5) plus Lust for Blood (900 at Berserk 50 solo).
+    close(bers.class_additive_damage(), 210.0 + 117.5 + 900.0);
     close(mk_ctx(Class::Mage, 50.0, &res, |i| i.combat_level = 60.0).class_additive_damage(), 210.0);
 }
 
@@ -635,14 +635,14 @@ fn shard_echoes() {
         shard_global(&w, &[("JORMUNG", 10.0), ("MOLTHORN", 10.0), ("TIAMAT", 10.0)], Class::Arch).get0(Stat::AdditiveStrength),
         0.01 * (1.0 + 0.5 * 1.5),
     );
-    assert_eq!(shard_global(&w, &[("SKELETOR", 10.0)], Class::Bers).get(Stat::AdditiveDamage), None);
+    assert_eq!(shard_global(&w, &[("SKELETOR", 10.0)], Class::Mage).get(Stat::AdditiveDamage), None);
 }
 
 fn mk_alloc(cls: Class, split: &[(Stat, f64)], speed_cap_bonus: f64, points: f64, speed: f64, attack_speed: f64, as_mult: f64) -> TuningAllocation {
     let res = res();
     let mut ctx = mk_ctx(cls, 50.0, &res, |_| {});
     ctx.set_tuning_split(Some(split.to_vec()));
-    tuning_allocation(points, speed, &ctx, speed_cap_bonus, attack_speed, as_mult)
+    tuning_allocation(points, speed, &ctx, speed_cap_bonus, attack_speed, as_mult, None)
 }
 
 #[test]
@@ -690,7 +690,7 @@ fn mage_rcm_tuning() {
     });
     assert!(ctx.is_rcm());
     ctx.set_tuning_split(None);
-    let t = tuning_allocation(100.0, 620.0, &ctx, 0.0, 100.0, 1.0);
+    let t = tuning_allocation(100.0, 620.0, &ctx, 0.0, 100.0, 1.0, None);
     assert_eq!(t.speed_points, 54.0);
     close(t.dps[..t.dps_len].iter().find(|(k, _)| *k == Stat::Intelligence).unwrap().1, 92.0);
     let wt = weights_for(Class::Mage, None, Mode::Rcm, FloorMode::Master);
@@ -743,6 +743,188 @@ fn general_medallion_secret_digits() {
     let a = w.eval(&without).stats[1].damage;
     let b = w.eval(&with_m).stats[1].damage;
     close(b - a, 310.0 * 0.05);
+}
+
+#[test]
+fn ender_slayer_and_gravity_hit_dragons_only() {
+    let res = res();
+    let eval = |cls: Class, id: &str, e: &[(&str, i32)]| {
+        let mut world = World::new(mk_ctx(cls, 50.0, &res, |_| {}), weights(cls));
+        let l = world.build(&[with(new_it(&res, id), |it| enchants(it, e))], &[], &[], &[]);
+        world.eval(&l)
+    };
+    for (cls, id, key, level, dragon) in [
+        (Class::Mage, "HYPERION", "ender_slayer", 6, 40.0),
+        (Class::Mage, "HYPERION", "ender_slayer", 7, 50.0),
+        (Class::Mage, "HYPERION", "dragon_hunter", 6, 40.0),
+        (Class::Arch, "TERMINATOR", "dragon_hunter", 6, 40.0),
+    ] {
+        let (bare, with) = (eval(cls, id, &[]), eval(cls, id, &[(key, level)]));
+        close(with.stats[1].additive_damage - bare.stats[1].additive_damage, dragon);
+        close(with.stats[0].additive_damage, bare.stats[0].additive_damage);
+        close(with.damage[0], bare.damage[0]);
+        assert!(with.damage[1] > bare.damage[1], "{key}");
+    }
+}
+
+#[test]
+fn an_overloaded_hit_gets_stronger_with_every_overload_level() {
+    // A bow with enough crit chance that every hit overloads.
+    let res = with_items(&base_resource(), vec![json!({"id":"TERMINATOR","name":"Terminator","category":"BOW","tier":"LEGENDARY","dungeon_item_conversion_cost":{"essence_type":"DRAGON","amount":300},"stats":{"DAMAGE":310,"STRENGTH":50,"CRITICAL_DAMAGE":250,"CRITICAL_CHANCE":1000}})]);
+    let at = |level: i32| {
+        let mut world = World::new(mk_ctx(Class::Arch, 50.0, &res, |i| i.archer_level = 50.0), weights(Class::Arch));
+        let l = world.build(&[with(new_it(&res, "TERMINATOR"), |it| enchants(it, &[("overload", level)]))], &[], &[], &[]);
+        world.eval(&l)
+    };
+    let one = at(1);
+    assert!(one.stats[0].crit_chance >= 200.0, "{}", one.stats[0].crit_chance);
+    for level in 2..=5 {
+        let r = at(level);
+        // The enchant's own crit damage is worth its share; the rest is the overloaded hit.
+        let crit_damage = (100.0 + r.stats[0].crit_damage) / (100.0 + one.stats[0].crit_damage);
+        close(r.damage[0] / one.damage[0], (1.0 + level as f64 / 10.0) / 1.1 * crit_damage);
+    }
+}
+
+#[test]
+fn berserker_skeletor_boosts_arrows_and_barbarian_duke_x_ferocity() {
+    let res = res();
+    let damage = |shards: &[(&str, f64)], vicious: bool| {
+        let mut world = World::new(
+            mk_ctx(Class::Bers, 50.0, &res, |i| {
+                i.berserk_level = 50.0;
+                i.combat_level = 60.0;
+            }),
+            weights(Class::Bers),
+        );
+        let bow = with(new_it(&res, "TERMINATOR"), |i| if vicious { enchants(i, &[("vicious", 5)]) });
+        let l = world.build(&[bow], &[], shards, &[]);
+        world.eval(&l).damage
+    };
+    let bare = damage(&[], false);
+    let skeletor = damage(&[("SKELETOR", 10.0)], false);
+    assert!(skeletor[0] > bare[0] && skeletor[1] > bare[1]);
+    // No ferocity: Barbarian Duke X does nothing.
+    assert_eq!(damage(&[("BARBARIAN_DUKE_X", 10.0)], false), bare);
+    let ferocity = damage(&[], true);
+    let duke = damage(&[("BARBARIAN_DUKE_X", 10.0)], true);
+    assert!(duke[0] > ferocity[0]);
+    close(duke[1], ferocity[1]);
+    // Skeletor adds the same to the arrows with and without ferocity.
+    close(damage(&[("SKELETOR", 10.0)], true)[0] - ferocity[0], skeletor[0] - bare[0]);
+}
+
+#[test]
+fn special_accessories_give_no_enrichment_point() {
+    let res = with_items(
+        &base_resource(),
+        vec![
+            json!({"id":"ACC_SPECIAL","name":"Special","category":"ACCESSORY","tier":"SPECIAL"}),
+            json!({"id":"ACC_LEGENDARY","name":"Legendary","category":"ACCESSORY","tier":"LEGENDARY"}),
+        ],
+    );
+    let points = |id: &str, enrichment: Option<&str>, recomb: bool| {
+        let mut w = World::new(mk_ctx(Class::Arch, 50.0, &res, |_| {}), weights(Class::Arch));
+        let acc = with(new_it(&res, id), |i| {
+            i.enrichment = enrichment.map(String::from);
+            i.recomb = recomb;
+        });
+        let l = w.build(&[new_it(&res, "TERMINATOR"), acc], &[], &[], &[]);
+        let t = w.eval(&l).tuning;
+        t.attack_speed + t.speed + t.dps
+    };
+    assert_eq!(points("ACC_SPECIAL", Some("strength"), false), points("ACC_SPECIAL", None, false));
+    assert_eq!(points("ACC_SPECIAL", Some("strength"), true), points("ACC_SPECIAL", None, true));
+    assert_eq!(points("ACC_LEGENDARY", Some("strength"), false), points("ACC_LEGENDARY", None, false) + 1.0);
+}
+
+#[test]
+fn power_bonuses() {
+    let bonus = |key: &str, stat: Stat| POWERS.iter().find(|p| p.key == key).and_then(|p| dps_core::stat::get(p.bonus, stat));
+    assert_eq!(bonus("bizarre", Stat::AbilityDamage), Some(5.0));
+    assert_eq!(bonus("sighted", Stat::AbilityDamage), Some(3.0));
+    assert_eq!(bonus("forceful", Stat::Ferocity), Some(4.0));
+    assert_eq!(bonus("shaded", Stat::Ferocity), Some(3.0));
+    assert_eq!(bonus("scorching", Stat::Ferocity), Some(7.0));
+}
+
+#[test]
+fn upgrade_keys_are_unique_and_labels_tell_look_alikes_apart() {
+    let slot = |ty: &str, coins: f64| json!({"slot_type":ty,"costs":[{"type":"COINS","coins":coins}]});
+    let belt = |id: &str| json!({"id":id,"name":"Adaptive Belt","category":"BELT","tier":"EPIC","dungeon_item":true,"stats":{"STRENGTH":5}});
+    let with_slots = |id: &str, slots: Value| {
+        let mut v = serde_json::to_value(&base_resource()[id]).unwrap();
+        v["gemstone_slots"] = slots;
+        v
+    };
+    let res = with_items(
+        &base_resource(),
+        vec![
+            with_slots("HYPERION", json!([slot("SAPPHIRE", 1e5), slot("COMBAT", 2e5)])),
+            with_slots("GIANTS_SWORD", json!([slot("SAPPHIRE", 1e5), slot("SAPPHIRE", 2e5)])),
+            belt("ADAPTIVE_BELT"),
+            belt("STARRED_ADAPTIVE_BELT"),
+        ],
+    );
+    let mut prices = dps_core::model::PriceTables::default();
+    for id in ["ADAPTIVE_BELT", "STARRED_ADAPTIVE_BELT", "FLAWLESS_SAPPHIRE_GEM", "FLAWLESS_JASPER_GEM", "HOT_POTATO_BOOK", "FIRST_MASTER_STAR"] {
+        prices.bazaar.insert(id.into(), 1e6);
+    }
+    let ups = |weapon: &str| {
+        let mut ctx = mk_ctx(Class::Mage, 50.0, &res, |i| i.mage_level = 50.0);
+        let w = weights(Class::Mage);
+        let mut model = Model::new(&ctx);
+        let member = dps_core::model::Member { items: vec![new_it(&res, weapon)], cata_level: 50, mage_level: 50, ..Default::default() };
+        let l = build_loadout(&mut model, &mut ctx, w, &member);
+        CandidateGen::new().available_upgrades(&mut model, &ctx, w, &prices, &l)
+    };
+    for (weapon, labels) in [
+        (
+            "HYPERION",
+            vec![
+                "Buy Adaptive Belt",
+                "Buy fragged Adaptive Belt",
+                "Flawless Sapphire in Hyperion (unlock Sapphire slot)",
+                "Flawless Sapphire in Hyperion (unlock Combat slot)",
+                "Flawless Jasper in Hyperion (unlock slot)",
+            ],
+        ),
+        (
+            "GIANTS_SWORD",
+            vec!["Flawless Sapphire in Giant's Sword (unlock slot 1)", "Flawless Sapphire in Giant's Sword (unlock slot 2)"],
+        ),
+    ] {
+        let list = ups(weapon);
+        let keys: std::collections::HashSet<&str> = list.iter().map(|c| &*c.key).collect();
+        assert_eq!(keys.len(), list.len());
+        for label in labels {
+            assert_eq!(list.iter().filter(|c| &*c.label == label).count(), 1, "{label}");
+        }
+    }
+}
+
+#[test]
+fn one_boss_picked_means_one_gear_set() {
+    let res = res();
+    let run = |target: Option<Target>| {
+        let mut ctx = mk_ctx(Class::Mage, 50.0, &res, |i| i.mage_level = 50.0);
+        let w = weights_for(Class::Mage, target, Mode::Lcm, FloorMode::Master);
+        let mut model = Model::new(&ctx);
+        let blade = |key: &str| with(new_it(&res, "HYPERION"), |i| enchants(i, &[(key, 7)]));
+        let items = vec![blade("smite"), blade("ender_slayer")];
+        let member = dps_core::model::Member { items, cata_level: 50, mage_level: 50, ..Default::default() };
+        let l = build_loadout(&mut model, &mut ctx, w, &member);
+        let key = model.item(l.weapon.unwrap()).enchants.keys().next().unwrap().clone();
+        (key, l.dragon_gear.is_some(), Evaluator::new(&model, &ctx, w).evaluate(&l).damage)
+    };
+    let (_, two_sets, both) = run(None);
+    assert!(two_sets);
+    let (key, two_sets, dragon) = run(Some(Target::Dragon));
+    assert_eq!((key.as_str(), two_sets), ("ender_slayer", false));
+    close(dragon[1], both[1]);
+    let (key, two_sets, wither) = run(Some(Target::Wither));
+    assert_eq!((key.as_str(), two_sets), ("smite", false));
+    close(wither[0], both[0]);
 }
 
 #[test]
@@ -935,6 +1117,39 @@ fn fabled_and_rcm_enchants() {
 }
 
 #[test]
+fn rcm_master_stars_medallion_and_dominance() {
+    let res = res();
+    let dmg = |floor: FloorMode, stars: i32, medal: bool, shards: &[(&str, f64)]| {
+        let mut w = World::new(
+            mk_ctx(Class::Mage, 50.0, &res, |i| {
+                i.mode = Mode::Rcm;
+                i.floor_mode = floor;
+                i.combat_level = 60.0;
+                i.secrets = 50000.0;
+            }),
+            weights_for(Class::Mage, None, Mode::Rcm, floor),
+        );
+        let blade = with(scrolled(new_it(&res, "HYPERION")), |i| i.master_stars = stars as _);
+        let mut l = w.build(&[blade], &[], shards, &[]);
+        if medal {
+            l.owned.insert("GENERAL_MEDALLION");
+        }
+        let r = w.eval(&l);
+        let s = r.stats[0];
+        r.wither() / ((1.0 + (s.intelligence / 100.0) * 0.3) * (1.0 + s.ability_damage / 100.0))
+    };
+    use FloorMode::*;
+    close(dmg(Master, 0, false, &[]), 10000.0 * 6.35 * 3.1);
+    close(dmg(Master, 5, false, &[]), 10000.0 * 6.6 * 3.1);
+    close(dmg(Master, 0, true, &[]), 10000.0 * 6.4 * 3.1);
+    // Master stars do nothing in Normal Mode.
+    close(dmg(Normal, 5, false, &[]), 10000.0 * 6.35 * 3.1);
+    // Thorn X: +15% more additive. Power Dragon (bosses) does nothing on clear mobs.
+    close(dmg(Master, 0, false, &[("THORN", 10.0)]), 10000.0 * 6.35 * 3.25);
+    close(dmg(Master, 0, false, &[("POWER_DRAGON", 10.0)]), 10000.0 * 6.35 * 3.1);
+}
+
+#[test]
 fn rcm_enchant_list_and_floor_toggle() {
     let res = with_items(
         &base_resource(),
@@ -1026,6 +1241,83 @@ fn ferocity_berserker_wither_only() {
 }
 
 #[test]
+fn pocket_espresso_machine_and_blood_god_rows() {
+    let acc = |id: &str, name: &str| json!({"id":id,"name":name,"category":"ACCESSORY","tier":"COMMON"});
+    let res = with_items(
+        &base_resource(),
+        vec![acc("POCKET_ESPRESSO_MACHINE", "Pocket Espresso Machine"), acc("BLOOD_GOD_CREST", "Blood God Crest"), acc("BLOOD_GOD_SIGIL", "Blood God Sigil")],
+    );
+    let labels = |cls: Class, enderman: i32, accessory: ItemState| -> Vec<String> {
+        let ctx = mk_ctx(cls, 50.0, &res, |i| {
+            i.mage_level = 50.0;
+            i.slayers = Some([("enderman".to_string(), enderman)].into_iter().collect());
+        });
+        let mut w = World::new(ctx, weights(cls));
+        let weapon = if cls == Class::Mage { "HYPERION" } else { "TERMINATOR" };
+        let l = w.build(&[new_it(&res, weapon), accessory], &[], &[], &[]);
+        let wt = w.w;
+        profile_upgrades(&mut w.model, &w.ctx, wt, &l, None).0.into_iter().map(|r| r.0).collect()
+    };
+    let espresso = || new_it(&res, "POCKET_ESPRESSO_MACHINE");
+    let enable = "Enable Pocket Espresso Machine (+100 intelligence, uses Soulflow)".to_string();
+    assert!(labels(Class::Mage, 4, espresso()).contains(&enable));
+    let low = labels(Class::Mage, 3, espresso());
+    assert!(!low.contains(&enable));
+    assert!(low.contains(&"Enderman Slayer 3 → 4 (enable Pocket Espresso Machine)".to_string()), "{low:?}");
+    assert!(!labels(Class::Arch, 4, espresso()).contains(&enable));
+    // Blood God Crest and Sigil: the next digit on their own kill counter.
+    let rows = |id: &str, kills: f64| -> Vec<String> {
+        let item = with(new_it(&res, id), |i| i.kills = Some(kills));
+        labels(Class::Arch, 9, item).into_iter().filter(|l| l.contains("kill")).collect()
+    };
+    assert_eq!(rows("BLOOD_GOD_CREST", 188_469.0), ["Blood God Crest: 1,000,000 kills (+1 strength)"]);
+    assert_eq!(rows("BLOOD_GOD_SIGIL", 0.0), ["Blood God Sigil: 1 kill (+2 strength)"]);
+    assert!(rows("BLOOD_GOD_CREST", 4e6).is_empty());
+}
+
+#[test]
+fn accessories_with_kill_digits_crystals_and_adaptive_bonuses() {
+    let acc = |id: &str| json!({"id":id,"name":id,"category":"ACCESSORY","tier":"RARE"});
+    let gear = |id: &str, cat: &str| json!({"id":id,"name":id,"category":cat,"tier":"EPIC","dungeon_item":true,"stats":{}});
+    let res = with_items(
+        &base_resource(),
+        vec![
+            acc("BLOOD_GOD_CREST"),
+            acc("BLOOD_GOD_SIGIL"),
+            acc("DAY_CRYSTAL"),
+            acc("NIGHT_CRYSTAL"),
+            acc("SUNSHINE_CRYSTAL"),
+            acc("MOONLIGHT_CRYSTAL"),
+            gear("ADAPTIVE_BELT", "BELT"),
+            gear("ADAPTIVE_BOOTS", "BOOTS"),
+        ],
+    );
+    let mut w = World::new(mk_ctx(Class::Arch, 50.0, &res, |_| {}), weights(Class::Arch));
+    let mut strength = |id: &str, kills: Option<f64>| {
+        let item = with(new_it(&res, id), |i| i.kills = kills);
+        contribution(&mut w, &item, 0).global.get0(Stat::Strength)
+    };
+    for (kills, want) in [(Some(0.0), 0.0), (Some(9.0), 1.0), (Some(188_469.0), 6.0), (Some(1e6), 7.0), (Some(3e8), 7.0), (None, 5.0)] {
+        assert_eq!(strength("BLOOD_GOD_CREST", kills), want, "{kills:?}");
+    }
+    assert_eq!(strength("BLOOD_GOD_SIGIL", Some(188_469.0)), 12.0);
+    let crystals = ["DAY_CRYSTAL", "NIGHT_CRYSTAL", "SUNSHINE_CRYSTAL", "MOONLIGHT_CRYSTAL"].map(|id| strength(id, None));
+    assert_eq!(crystals, [5.0, 0.0, 10.0, 0.0]);
+    for cls in Class::ALL {
+        let damage = |extra: Option<&str>| {
+            let mut w = World::new(mk_ctx(cls, 50.0, &res, |i| i.no_clear_boots = true), weights(cls));
+            let weapon = if cls == Class::Mage { "HYPERION" } else { "TERMINATOR" };
+            let items: Vec<ItemState> = std::iter::once(weapon).chain(extra).map(|id| new_it(&res, id)).collect();
+            let l = w.build(&items, &[], &[], &[]);
+            w.eval(&l).damage[0]
+        };
+        for id in ["ADAPTIVE_BELT", "ADAPTIVE_BOOTS"] {
+            assert!(damage(Some(id)) > damage(None), "{cls:?} {id}");
+        }
+    }
+}
+
+#[test]
 fn blood_chalice_profile_upgrade() {
     let res = with_items(
         &base_resource(),
@@ -1059,7 +1351,7 @@ fn blood_chalice_profile_upgrade() {
     let mut l = w.build(&[new_it(&res, "TERMINATOR"), new_it(&res, "HANDY_BLOOD_CHALICE")], &[], &[], &[]);
     l.active_pets = [None, None];
     let off = w.eval(&l);
-    w.ctx.blood_chalice = true;
+    w.ctx.toggled = 1;
     let on = w.eval(&l);
     assert!(on.wither() > off.wither());
     close(on.dragon(), off.dragon());
@@ -1161,6 +1453,43 @@ fn gold_collection_row_counts_pet_item_chimera_and_ragnarock() {
 }
 
 #[test]
+fn tuning_only_spends_attack_speed_points_that_hit_faster() {
+    // Attack speed `a` on the weapon (stat / 1.5: 5 stars raise it) and `n` Mythic accessories for tuning points.
+    let run = |cls: Class, id: &str, a: f64, n: usize| {
+        let bag: Vec<String> = (0..n).map(|i| format!("TEST_CHARM_{i}")).collect();
+        let mut extra: Vec<Value> = bag.iter().map(|b| json!({"id":b,"name":b,"category":"ACCESSORY","tier":"MYTHIC"})).collect();
+        let base = &base_resource()[id];
+        let mut weapon = serde_json::to_value(base).unwrap();
+        weapon["stats"]["ATTACK_SPEED"] = json!(a / 1.5);
+        extra.push(weapon);
+        let res = with_items(&base_resource(), extra);
+        let mut w = World::new(mk_ctx(cls, 50.0, &res, |_| {}), weights(cls));
+        let items: Vec<ItemState> = std::iter::once(id).chain(bag.iter().map(String::as_str)).map(|i| new_it(&res, i)).collect();
+        let l = w.build(&items, &[], &[], &[]);
+        let r = w.eval(&l);
+        let speed = r.attack_speeds[0];
+        let rate = |s: f64| dps_calc::eval::volleys_per_second(&w.model, l.weapon, s, &w.ctx);
+        let before = speed - 0.3 * r.tuning.attack_speed;
+        (r.tuning.attack_speed, before, speed, rate(speed), rate(speed - 0.3), r.tuning.speed + r.tuning.dps)
+    };
+    // Mage: the beam is at its fastest (4 per second) from 81.8 attack speed.
+    let (points, before, ..) = run(Class::Mage, "HYPERION", 85.0, 40);
+    assert!((81.9..100.0).contains(&before), "{before}");
+    assert_eq!(points, 0.0);
+    let (points, before, _, rate, rate_below, spare) = run(Class::Mage, "HYPERION", 60.0, 60);
+    assert!(before < 81.8 && points > 0.0 && spare > 0.0);
+    close(rate, 4.0);
+    assert!(rate_below < 4.0);
+    // Terminator: the last tick needs all 100.
+    let (_, before, speed, ..) = run(Class::Arch, "TERMINATOR", 80.0, 60);
+    assert!(before < 100.0 && (100.0..100.3).contains(&speed), "{speed}");
+    // Too few points for the next tick (66.7 to 100 attack speed): none are spent.
+    let (points, before, .., spare) = run(Class::Arch, "TERMINATOR", 68.0, 8);
+    assert!(before > 66.7 && before + 0.3 * spare < 100.0, "{before}");
+    assert_eq!(points, 0.0);
+}
+
+#[test]
 fn f7_dragon_slot_never_sets_attack_speed_tuning() {
     let accs: Vec<Value> = (0..80)
         .map(|i| json!({"id": format!("TEST_ACC_{i}"), "name": format!("Test {i}"), "category": "ACCESSORY", "tier": "LEGENDARY"}))
@@ -1252,7 +1581,7 @@ fn best_pet_per_boss_and_unknown_pet() {
     // Archer: the Golden Dragon's bank perk (+250% additive at 1B) wins rich, Ender Dragon wins broke.
     assert_eq!(pick(Class::Arch, 1e9), ["GOLDEN_DRAGON", "ENDER_DRAGON"]);
     assert_eq!(pick(Class::Arch, 0.0)[0], "ENDER_DRAGON");
-    // Berserker: Lust for Blood's 1200 additive waters the bank perk down, so Ender Dragon wins even at 1B.
+    // Berserker: Lust for Blood's 900 additive waters the bank perk down, so Ender Dragon wins even at 1B.
     assert_eq!(pick(Class::Bers, 1e9)[0], "ENDER_DRAGON");
 
     // A pet the bot has no data for is ignored instead of crashing.

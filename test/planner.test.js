@@ -5,7 +5,7 @@ import nbt from 'prismarine-nbt';
 import { decodeItems, toItemState } from '../src/lib/nbt.js';
 import { readMember } from '../src/api/hypixel.js';
 import { makeContext, buildLoadout, planUpgrades, weightsFor, availableUpgrades, newItem, enchantParts, profileUpgrades } from '../src/calc/upgrades.js';
-import { evaluate, itemContribution, shardStats, totalAccessoryPower, accessoryStats, saCloakMultiplier } from '../src/calc/stats.js';
+import { evaluate, flatStrength, itemContribution, shardStats, totalAccessoryPower, accessoryStats, saCloakMultiplier } from '../src/calc/stats.js';
 
 const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} != ${b}`);
 
@@ -159,7 +159,57 @@ test('shard echoes: Molthorn and Tiamat stack on Jormung', () => {
   close(shardStats({ shards: { JORMUNG: 10 } }, ctx).global.additiveStrength, 0.01);
   close(shardStats({ shards: { JORMUNG: 10, MOLTHORN: 10 } }, ctx).global.additiveStrength, 0.015);
   close(shardStats({ shards: { JORMUNG: 10, MOLTHORN: 10, TIAMAT: 10 } }, ctx).global.additiveStrength, 0.01 * (1 + 0.5 * 1.5));
-  assert.equal(shardStats({ shards: { SKELETOR: 10 } }, { ...ctx, cls: 'bers' }).global.additiveDamage, undefined);
+  assert.equal(shardStats({ shards: { SKELETOR: 10 } }, { ...ctx, cls: 'mage' }).global.additiveDamage, undefined);
+});
+
+test('Berserker: Skeletor boosts the arrows and Barbarian Duke X only the ferocity hits', () => {
+  const ctx = makeContext({ cls: 'bers', cataLevel: 50, berserkLevel: 50, combatLevel: 60, resource });
+  const w = weightsFor('bers');
+  // Damage against [withers, dragons] with these shards; Vicious V gives 5 ferocity (it procs on withers only).
+  const damage = (shards, vicious) => {
+    const l = buildLoadout(profile(items([{ id: 'TERMINATOR', enchants: vicious ? { vicious: 5 } : {} }])), ctx, w);
+    const r = evaluate({ ...l, shards }, ctx, w);
+    return [r.wither, r.dragon];
+  };
+  const [w0, d0] = damage({}, false);
+  const [w1, d1] = damage({ SKELETOR: 10 }, false);
+  assert.ok(w1 > w0 && d1 > d0);
+  // No ferocity: Barbarian Duke X does nothing.
+  assert.deepEqual(damage({ BARBARIAN_DUKE_X: 10 }, false), [w0, d0]);
+  const [fw0, fd0] = damage({}, true);
+  const [fw1, fd1] = damage({ BARBARIAN_DUKE_X: 10 }, true);
+  assert.ok(fw1 > fw0);
+  close(fd1, fd0);
+  // Skeletor adds the same to the arrows with and without ferocity.
+  close(damage({ SKELETOR: 10 }, true)[0] - fw0, w1 - w0);
+});
+
+test('no two upgrades share a key: fragged items and gem slots get their own key and label, and a ban only hits one', async () => {
+  const { scoreUpgrades } = await import('../src/calc/upgrades.js');
+  const slot = (slot_type, coins) => ({ slot_type, costs: [{ type: 'COINS', coins }] });
+  const res = new Map([...resource,
+    ['HYPERION', { ...resource.get('HYPERION'), gemstone_slots: [slot('SAPPHIRE', 1e5), slot('COMBAT', 2e5)] }],
+    ['POWER_WITHER_LEGGINGS', { ...resource.get('POWER_WITHER_LEGGINGS'), gemstone_slots: [slot('SAPPHIRE', 1e5), slot('SAPPHIRE', 2e5)] }],
+    ...['ADAPTIVE_BELT', 'STARRED_ADAPTIVE_BELT'].map((id) => [id, { id, name: 'Adaptive Belt', category: 'BELT', tier: 'EPIC', dungeon_item: true, stats: { STRENGTH: 5 } }])]);
+  const ctx = makeContext({ cls: 'mage', cataLevel: 50, resource: res });
+  const w = weightsFor('mage');
+  const l = { ...buildLoadout(profile([newItem('HYPERION', res)]), ctx, w) };
+  l.armor = { ...l.armor, LEGGINGS: newItem('POWER_WITHER_LEGGINGS', res) };
+  const price = { ADAPTIVE_BELT: 1e5, STARRED_ADAPTIVE_BELT: 2e6, FLAWLESS_SAPPHIRE_GEM: 3e6 };
+  const p = { get: (id) => ({ price: price[id] ?? 1e6, source: 'BZ' }) };
+  const ups = availableUpgrades(l, ctx, p);
+  assert.equal(new Set(ups.map((u) => u.key)).size, ups.length);
+  const labels = ups.map((u) => u.label);
+  for (const label of ['Buy Adaptive Belt', 'Buy fragged Adaptive Belt', 'Flawless Sapphire in Hyperion (unlock Sapphire slot)',
+    'Flawless Sapphire in Hyperion (unlock Combat slot)', 'Flawless Jasper in Hyperion (unlock slot)',
+    "Flawless Sapphire in Necron's Leggings (unlock slot 1)", "Flawless Sapphire in Necron's Leggings (unlock slot 2)"]) {
+    assert.equal(labels.filter((x) => x === label).length, 1, label);
+  }
+  // Banning one gem slot's step keeps the other's.
+  const key = (label) => ups.find((u) => u.label === label).key;
+  const [a, b] = [key('Flawless Sapphire in Hyperion (unlock Sapphire slot)'), key('Flawless Sapphire in Hyperion (unlock Combat slot)')];
+  const kept = scoreUpgrades(ups, l, evaluate(l, ctx, w), ctx, w, [a]).map((x) => ups[x.index].key);
+  assert.ok(!kept.includes(a) && kept.includes(b));
 });
 
 test('Ragnarock grants 1.5x its strength, and Chimera copies the active pet', () => {
@@ -321,7 +371,7 @@ test('armor sets: Skeleton Master gives +5% arrow damage per piece and +25% for 
   assert.equal(evaluate(full, ctx, w).stats.dragon.additiveDamage - evaluate(none, ctx, w).stats.dragon.additiveDamage, 4 * 5 + 25);
 });
 
-test('a fragged Terminator fires like a Terminator and fragging costs 18 Voidgloom fragments and 96 Null Ovoids', () => {
+test('a fragged Terminator fires like a Terminator and fragging costs 18 Voidgloom fragments and 128 Null Ovoids', () => {
   const res = new Map([...resource,
     ['STARRED_TERMINATOR', { ...resource.get('TERMINATOR'), id: 'STARRED_TERMINATOR', stats: { DAMAGE: 320, STRENGTH: 55, CRITICAL_DAMAGE: 250 } }],
   ]);
@@ -330,7 +380,7 @@ test('a fragged Terminator fires like a Terminator and fragging costs 18 Voidglo
   const loadout = buildLoadout(profile([newItem('TERMINATOR', res)]), ctx, w);
   const p = { get: (id) => ({ VOIDGLOOM_FRAGMENT: { price: 1e6, source: 'BZ' }, NULL_OVOID: { price: 1e4, source: 'BZ' } })[id] ?? null };
   const up = availableUpgrades(loadout, ctx, p).find((u) => u.label.startsWith('Frag Terminator'));
-  assert.equal(up.cost, 18e6 + 96e4);
+  assert.equal(up.cost, 18e6 + 128e4);
   const after = up.apply(loadout);
   assert.equal(after.weapon.id, 'STARRED_TERMINATOR');
   const before = evaluate(loadout, ctx, w);
@@ -496,7 +546,7 @@ test('the active pet is whichever owned pet does the most damage (no fixed Golde
   assert.equal(pick('arch', 1e9).wither.type, 'GOLDEN_DRAGON');
   assert.equal(pick('arch', 0).wither.type, 'ENDER_DRAGON');
   assert.equal(pick('arch', 1e9).dragon.type, 'ENDER_DRAGON');
-  // Berserker: Lust for Blood's 1200 additive waters the bank perk down, so Ender Dragon wins even at 1B.
+  // Berserker: Lust for Blood's 900 additive waters the bank perk down, so Ender Dragon wins even at 1B.
   assert.equal(pick('bers', 1e9).wither.type, 'ENDER_DRAGON');
 });
 
@@ -932,6 +982,42 @@ test('a small step overwritten within 10M coins is skipped; one replaced later s
   assert.ok(late.some((x) => x.startsWith('Snipe III ')), late.join(', '));
 });
 
+test('Ender Slayer and Gravity count against dragons only, and Gravity goes on swords and bows', () => {
+  const nm = makeContext({ cls: 'mage', cataLevel: 50, resource });
+  for (const [id, enchants, dragon] of [
+    ['HYPERION', { ender_slayer: 6 }, 40], ['HYPERION', { ender_slayer: 7 }, 50],
+    ['HYPERION', { dragon_hunter: 6 }, 40], ['TERMINATOR', { dragon_hunter: 6 }, 40],
+  ]) {
+    const [item] = items([{ id, enchants }]);
+    const c = itemContribution(item, nm);
+    const bare = itemContribution(items([{ id }])[0], nm);
+    close((c.dragon.additiveDamage ?? 0) - (bare.dragon.additiveDamage ?? 0), dragon);
+    close(c.wither.additiveDamage ?? 0, bare.wither.additiveDamage ?? 0);
+    close(c.global.additiveDamage ?? 0, bare.global.additiveDamage ?? 0);
+  }
+  const w = weightsFor('mage');
+  const l = buildLoadout(profile(items([{ id: 'HYPERION', enchants: { dragon_hunter: 5 } }])), nm, w);
+  const book = { ENCHANTMENT_DRAGON_HUNTER_6: 1e6 };
+  const labels = availableUpgrades(l, nm, { get: (id) => (book[id] ? { price: book[id], source: 'BZ' } : null) }).map((u) => u.label);
+  assert.ok(labels.includes('Gravity VI on Hyperion'), labels.join(', '));
+});
+
+test('an overloaded hit gets stronger with every Overload level', () => {
+  // A bow with enough crit chance that every hit overloads.
+  const bow = { ...resource.get('TERMINATOR'), stats: { ...resource.get('TERMINATOR').stats, CRITICAL_CHANCE: 1000 } };
+  const ctx = makeContext({ cls: 'arch', cataLevel: 50, archerLevel: 50, resource: new Map([...resource, ['TERMINATOR', bow]]) });
+  const w = weightsFor('arch');
+  const at = (level) => evaluate(buildLoadout(profile(items([{ id: 'TERMINATOR', enchants: { overload: level } }])), ctx, w), ctx, w);
+  const one = at(1);
+  assert.ok(one.stats.wither.critChance >= 200, one.stats.wither.critChance);
+  for (const level of [2, 3, 4, 5]) {
+    const r = at(level);
+    // The enchant's own crit damage is worth its share; the rest is the overloaded hit.
+    const critDamage = (100 + r.stats.wither.critDamage) / (100 + one.stats.wither.critDamage);
+    close(r.wither / one.wither, ((1 + level / 10) / 1.1) * critDamage);
+  }
+});
+
 test('ultimate enchants combine: Legion II on Legion I costs one more Legion I book when that is cheaper, and is not an overwrite', async () => {
   const ctx = makeContext({ cls: 'arch', cataLevel: 50, archerLevel: 50, resource });
   const w = weightsFor('arch');
@@ -1015,9 +1101,9 @@ test('profile stats: base crit damage, skills, slayers, SkyBlock level, Harp; pr
   const ctx = makeContext({ cls: 'mage', cataLevel: 50, mageLevel: 40, resource, skills: { FORAGING: 20, ENCHANTING: 60, ALCHEMY: 50 }, slayers: { spider: 7, wolf: 7, enderman: 8 },
     profileStats: { sbLevel: 278, harpSongs: ['hymn_joy', 'vie_en_rose'], cakes: [{ stat: 'strength', amount: 2 }] } });
   const t = profileStatTotals(ctx);
-  // 50 base + spider 1-4 (4) + 5-6 (4) + wolf 5 (1) + 7 (2) = 61 crit damage.
-  close(t.critDamage, 61);
-  close(t.critChance, 1);
+  // 50 base + spider 1-4 (4) + 5-7 (6) + wolf 5 (1) + 7 (2) = 63 crit damage.
+  close(t.critDamage, 63);
+  assert.equal(t.critChance, undefined);
   // Foraging 20: 14 + 2 x 6 = 26, SkyBlock 278 / 5 = 55, cake 2.
   close(t.strength, 26 + 55 + 2);
   // Enchanting 60: 14 + 92 = 106, Alchemy 50: 14 + 72 = 86, enderman 1+2+3+4 = 10, Harp 1 + 4.
@@ -1120,7 +1206,7 @@ test('Handy Blood Chalice: enabling it is a Berserker profile upgrade (+20 feroc
   const b = run('bers', 5);
   assert.ok(b.labels.includes(enable), b.labels.join(', '));
   const off = evaluate({ ...b.l, activePets: {} }, b.ctx, b.w);
-  const on = evaluate({ ...b.l, activePets: {} }, { ...b.ctx, bloodChalice: true }, b.w);
+  const on = evaluate({ ...b.l, activePets: {} }, { ...b.ctx, toggled: ['HANDY_BLOOD_CHALICE'] }, b.w);
   assert.ok(on.wither > off.wither);
   close(on.dragon, off.dragon);
   // Below Enderman Slayer V: the level that unlocks it enables it.
@@ -1129,6 +1215,77 @@ test('Handy Blood Chalice: enabling it is a Berserker profile upgrade (+20 feroc
   assert.ok(low.labels.includes('Enderman Slayer 4 → 5 (enable Handy Blood Chalice)'), low.labels.join(', '));
   assert.ok(!run('bers', 5, false).labels.includes(enable));
   assert.ok(!run('arch', 5).labels.includes(enable));
+});
+
+test('Pocket Espresso Machine: enabling it is a Mage profile upgrade (+100 intelligence, Enderman Slayer IV)', () => {
+  const res = new Map([...resource, ...['HANDY_BLOOD_CHALICE', 'POCKET_ESPRESSO_MACHINE'].map((id) => [id, { id, name: id, category: 'ACCESSORY', tier: 'COMMON' }])]);
+  const run = (cls, slayers) => {
+    const ctx = makeContext({ cls, cataLevel: 50, mageLevel: 50, resource: res, slayers });
+    const w = weightsFor(cls);
+    const l = buildLoadout(profile(['HYPERION', 'TERMINATOR', 'POCKET_ESPRESSO_MACHINE'].map((id) => newItem(id, res))), ctx, w);
+    return { labels: profileUpgrades(l, ctx, w).rows.map((r) => r.label), l, ctx, w };
+  };
+  const enable = 'Enable Pocket Espresso Machine (+100 intelligence, uses Soulflow)';
+  const m = run('mage', { enderman: 4 });
+  assert.ok(m.labels.includes(enable), m.labels.join(', '));
+  // Worth the same as an accessory with 100 intelligence.
+  const int = (l, ctx) => evaluate(l, ctx, m.w).stats.wither.intelligence;
+  res.set('INT_CHARM', { id: 'INT_CHARM', name: 'Int Charm', category: 'ACCESSORY', tier: 'SPECIAL', stats: { INTELLIGENCE: 100 } });
+  const charm = { ...m.l, accessories: new Map(m.l.accessories).set('INT_CHARM', newItem('INT_CHARM', res)) };
+  assert.ok(int(charm, m.ctx) > int(m.l, m.ctx) + 100);
+  close(int(m.l, { ...m.ctx, toggled: ['POCKET_ESPRESSO_MACHINE'] }), int(charm, m.ctx));
+  const low = run('mage', { enderman: 3 });
+  assert.ok(!low.labels.includes(enable));
+  assert.ok(low.labels.includes('Enderman Slayer 3 → 4 (enable Pocket Espresso Machine)'), low.labels.join(', '));
+  assert.ok(!run('arch', { enderman: 4 }).labels.includes(enable));
+});
+
+test('Blood God Crest and Sigil: strength per digit of their own kill counter, and the next digit is a profile upgrade', () => {
+  const res = new Map([...resource, ['BLOOD_GOD_CREST', { id: 'BLOOD_GOD_CREST', name: 'Blood God Crest', category: 'ACCESSORY', tier: 'COMMON' }],
+    ['BLOOD_GOD_SIGIL', { id: 'BLOOD_GOD_SIGIL', name: 'Blood God Sigil', category: 'ACCESSORY', tier: 'UNCOMMON' }]]);
+  const read = (id, kills) => toItemState({ tag: { ExtraAttributes: { id, ...(kills == null ? {} : { blood_god_kills: kills }) } } }, res);
+  const ctx = makeContext({ cls: 'arch', cataLevel: 50, resource: res });
+  const strength = (item) => itemContribution(item, ctx).global.strength ?? 0;
+  assert.deepEqual([undefined, 0, 9, 188_469, 1e6, 3e8].map((k) => strength(read('BLOOD_GOD_CREST', k))), [0, 0, 1, 6, 7, 7]);
+  assert.equal(strength(read('BLOOD_GOD_SIGIL', 188_469)), 12);
+  // A bought one has no counter to read: 5 digits.
+  assert.equal(strength(newItem('BLOOD_GOD_CREST', res)), 5);
+  assert.equal(read('HYPERION').kills, undefined);
+  const w = weightsFor('arch');
+  const rows = (item) => profileUpgrades(buildLoadout(profile([newItem('TERMINATOR', res), item]), ctx, w), ctx, w).rows.map((r) => r.label).filter((x) => /kill/.test(x));
+  assert.deepEqual(rows(read('BLOOD_GOD_CREST', 188_469)), ['Blood God Crest: 1,000,000 kills (+1 strength)']);
+  assert.deepEqual(rows(read('BLOOD_GOD_SIGIL', 0)), ['Blood God Sigil: 1 kill (+2 strength)']);
+  assert.deepEqual(rows(read('BLOOD_GOD_CREST', 4e6)), []);
+});
+
+test('it is always day in dungeons: Day and Sunshine Crystals give strength, Night and Moonlight do not', () => {
+  const ids = ['DAY_CRYSTAL', 'NIGHT_CRYSTAL', 'SUNSHINE_CRYSTAL', 'MOONLIGHT_CRYSTAL'];
+  const res = new Map([...resource, ...ids.map((id) => [id, { id, name: id, category: 'ACCESSORY', tier: 'RARE' }])]);
+  const ctx = makeContext({ cls: 'arch', cataLevel: 50, resource: res });
+  assert.deepEqual(ids.map((id) => itemContribution(newItem(id, res), ctx).global.strength ?? 0), [5, 0, 10, 0]);
+});
+
+test('Adaptive armor and belt give the bonus of your class', () => {
+  const add = (id, category) => [id, { id, name: id, category, tier: 'EPIC', dungeon_item: true, stats: {} }];
+  const res = new Map([...resource, add('ADAPTIVE_BELT', 'BELT'), add('STARRED_ADAPTIVE_BELT', 'BELT'), add('ADAPTIVE_BOOTS', 'BOOTS')]);
+  const gain = (cls, id) => {
+    const ctx = makeContext({ cls, cataLevel: 50, noClearBoots: true, resource: res });
+    const w = weightsFor(cls);
+    const weapon = newItem(cls === 'mage' ? 'HYPERION' : 'TERMINATOR', res);
+    const l = buildLoadout(profile([weapon]), ctx, w);
+    const worn = id === 'ADAPTIVE_BOOTS' ? { ...l, armor: { ...l.armor, BOOTS: newItem(id, res) } } : { ...l, equipment: { ...l.equipment, BELT: newItem(id, res) } };
+    return evaluate(worn, ctx, w).wither / evaluate(l, ctx, w).wither;
+  };
+  for (const cls of ['arch', 'bers', 'mage']) for (const id of ['ADAPTIVE_BELT', 'STARRED_ADAPTIVE_BELT', 'ADAPTIVE_BOOTS']) assert.ok(gain(cls, id) > 1, `${cls} ${id}`);
+});
+
+test('pet items: Bigger Teeth, Serrated Claws and Minos Relic', async () => {
+  const { petStats } = await import('../src/lib/pets.js');
+  const tiger = (heldItem) => petStats({ type: 'TIGER', tier: 'LEGENDARY', heldItem }).stats;
+  const bare = tiger(null);
+  close(tiger('BIGGER_TEETH').critChance - bare.critChance, 10);
+  close(tiger('SERRATED_CLAWS').critDamage - bare.critDamage, 25);
+  for (const k of ['strength', 'critChance', 'critDamage', 'ferocity']) close(tiger('MINOS_RELIC')[k], bare[k] * 1.333);
 });
 
 test('runDps returns plain data for the worker (coin and profile menus); bows get arrow damage', async () => {
@@ -1209,6 +1366,45 @@ test('enrichments add no stat to dungeon or other accessories (0.27.3)', async (
   assert.deepEqual(accessoryItemStats({ ...skull, enrichment: 'critical_damage' }, ctx), accessoryItemStats(skull, ctx));
   const relic = newItem('WITHER_RELIC', resource);
   assert.deepEqual(accessoryItemStats({ ...relic, enrichment: 'critical_damage' }, ctx), accessoryItemStats(relic, ctx));
+});
+
+test('Special accessories cannot be enriched: no step, and no tuning point for ones enriched earlier', async () => {
+  const { accessoryStats } = await import('../src/calc/stats.js');
+  const res = new Map([...resource, ...['SPECIAL', 'LEGENDARY'].map((tier) => [`ACC_${tier}`, { id: `ACC_${tier}`, name: `ACC_${tier}`, category: 'ACCESSORY', tier }])]);
+  const ctx = makeContext({ cls: 'arch', cataLevel: 50, resource: res });
+  const w = weightsFor('arch');
+  const points = (id, enrichment, recomb = false) => accessoryStats(buildLoadout(profile([newItem('TERMINATOR', res), { ...newItem(id, res), enrichment, recomb }]), ctx, w), ctx).tuningPoints;
+  assert.equal(points('ACC_SPECIAL', 'strength') - points('ACC_SPECIAL', null), 0);
+  assert.equal(points('ACC_SPECIAL', 'strength', true) - points('ACC_SPECIAL', null, true), 0);
+  assert.equal(points('ACC_LEGENDARY', 'strength') - points('ACC_LEGENDARY', null), 1);
+  const l = buildLoadout(profile(['TERMINATOR', 'ACC_SPECIAL', 'ACC_LEGENDARY'].map((id) => newItem(id, res))), ctx, w);
+  const labels = availableUpgrades(l, ctx, { get: () => ({ price: 1e6, source: 'AH' }) }).map((u) => u.label).filter((x) => /Enrichment on/.test(x));
+  assert.deepEqual(labels, ['Accessory Enrichment on ACC_LEGENDARY (+1 tuning point)']);
+});
+
+test('powers give their flat bonus: Ability Damage on Bizarre and Sighted, Ferocity on Forceful, Shaded and Scorching', async () => {
+  const { accessoryStats } = await import('../src/calc/stats.js');
+  const ctx = makeContext({ cls: 'mage', cataLevel: 50, resource });
+  const w = weightsFor('mage');
+  const l = buildLoadout(profile(['HYPERION', 'WITHER_RELIC'].map((id) => newItem(id, resource))), ctx, w);
+  const stats = (power) => accessoryStats({ ...l, power }, ctx).stats;
+  close(stats('bizarre').abilityDamage, 5);
+  close(stats('sighted').abilityDamage, 3);
+  close(stats('forceful').ferocity, 4);
+  close(stats('shaded').ferocity, 3);
+  close(stats('scorching').ferocity, 7);
+  // Bizarre takes strength and crit damage away: -23.14 each at 250 Accessory Power, for 416.54 intelligence.
+  close(stats('bizarre').strength / stats('bizarre').intelligence, -23.14 / 416.54, 1e-3);
+  close(stats('bizarre').critDamage, stats('bizarre').strength);
+});
+
+test('Blaze Slayer gives +1 strength at level 2 and +2 at level 6', () => {
+  const strength = (blaze) => {
+    const ctx = makeContext({ cls: 'arch', cataLevel: 50, skills: {}, slayers: { blaze }, profileStats: {}, resource });
+    const w = weightsFor('arch');
+    return flatStrength(buildLoadout(profile([newItem('TERMINATOR', resource)]), ctx, w), ctx, w).wither;
+  };
+  assert.deepEqual([1, 2, 5, 6, 9].map((n) => strength(n) - strength(0)), [0, 1, 1, 3, 3]);
 });
 
 test('an accessory buy can come bundled with its recombobulator and enrichment as one step', () => {
@@ -1303,13 +1499,15 @@ test('Tier Boost: an Epic Ender Dragon with a Tier Boost plays as Legendary; Kat
   assert.ok(availableUpgrades(buy, ctx, p).some((u) => u.label === 'Buy Ender Dragon Pet (Epic, level 100) + Tier Boost'));
 });
 
-test('class bonuses from class level, solo: Archer x(1 + 1.6% per level), Berserker 2 x 40 + 0.75 per level additive, Warrior from Combat', async () => {
+test('class bonuses from class level, solo: Archer x(3 + 1.6% per level), Berserker 2 x 40 + 0.75 per level additive, Warrior from Combat', async () => {
   const { classAdditiveDamage, archerMultiplier } = await import('../src/calc/stats.js');
-  close(archerMultiplier({ cls: 'arch', archerLevel: 50 }), 1.8);
+  close(archerMultiplier({ cls: 'arch', archerLevel: 50 }), 3.8);
+  close(archerMultiplier({ cls: 'arch', archerLevel: 0 }), 3);
   close(archerMultiplier({ cls: 'bers', archerLevel: 50 }), 1);
   close(classAdditiveDamage({ cls: 'arch', combatLevel: 60 }), 210);
-  // Berserk class bonus (2 x 40 + 37.5 = 117.5) plus Lust for Blood (1200 at Berserk 50 solo).
-  close(classAdditiveDamage({ cls: 'bers', combatLevel: 60, berserkLevel: 50 }), 210 + 117.5 + 1200);
+  // Berserk class bonus (2 x 40 + 37.5 = 117.5) plus Lust for Blood (900 at Berserk 50 solo).
+  close(classAdditiveDamage({ cls: 'bers', combatLevel: 60, berserkLevel: 50 }), 210 + 117.5 + 900);
+  close(classAdditiveDamage({ cls: 'bers', combatLevel: 60, berserkLevel: 27 }), 210 + 80 + 0.75 * 27 + 555);
   close(classAdditiveDamage({ cls: 'mage', combatLevel: 60 }), 210);
 });
 
@@ -1334,6 +1532,52 @@ test('mage (LCM): the beam fires faster with attack speed; tuning skips intellig
   const w = weightsFor('mage');
   const e = evaluate(buildLoadout(profile([newItem('HYPERION', resource), ...['WITHER_RELIC', 'MASTER_SKULL_TIER_7'].map((id) => newItem(id, resource))]), ctx, w), ctx, w);
   assert.ok(e.stats.wither.intelligence >= 0);
+});
+
+test('tuning only spends attack speed points that make the weapon hit faster', async () => {
+  const { volleysPerSecond } = await import('../src/calc/stats.js');
+  // Attack speed `as` on the weapon (stat / 1.5: 5 stars raise it) and `n` Mythic accessories for tuning points.
+  const run = (cls, id, as, n) => {
+    const bag = Array.from({ length: n }, (_, i) => `TEST_CHARM_${i}`);
+    const res = new Map([...resource, [id, { ...resource.get(id), stats: { ...resource.get(id).stats, ATTACK_SPEED: as / 1.5 } }],
+      ...bag.map((a) => [a, { id: a, name: a, category: 'ACCESSORY', tier: 'MYTHIC' }])]);
+    const ctx = makeContext({ cls, cataLevel: 50, resource: res });
+    const w = weightsFor(cls);
+    const l = buildLoadout(profile([newItem(id, res), ...bag.map((a) => newItem(a, res))]), ctx, w);
+    const r = evaluate(l, ctx, w);
+    const rate = (speed) => volleysPerSecond(l.weapon, speed, ctx);
+    return { points: r.tuning.attackSpeed, spare: r.tuning.speed + r.tuning.dps, as: r.attackSpeeds.wither, before: r.attackSpeeds.wither - 0.3 * r.tuning.attackSpeed, rate };
+  };
+  // Mage: the beam is at its fastest (4 per second) from 81.8 attack speed.
+  const fast = run('mage', 'HYPERION', 85, 40);
+  assert.ok(fast.before >= 81.9 && fast.before < 100, fast.before);
+  assert.equal(fast.points, 0);
+  const slow = run('mage', 'HYPERION', 60, 60);
+  assert.ok(slow.before < 81.8 && slow.points > 0 && slow.spare > 0);
+  close(slow.rate(slow.as), 4);
+  assert.ok(slow.rate(slow.as - 0.3) < 4);
+  // Terminator: the last tick needs all 100.
+  const bow = run('arch', 'TERMINATOR', 80, 60);
+  assert.ok(bow.before < 100 && bow.as >= 100 && bow.as < 100.3, bow.as);
+  // Too few points for the next tick (66.7 to 100 attack speed): none are spent.
+  const stuck = run('arch', 'TERMINATOR', 68, 8);
+  assert.ok(stuck.before > 66.7 && stuck.before + 0.3 * stuck.spare < 100, stuck.before);
+  assert.equal(stuck.points, 0);
+});
+
+test('Mage keeps a Tier Boosted Ender Dragon when the beam is at its fastest, below 100 attack speed too', () => {
+  const pet = { type: 'ENDER_DRAGON', tier: 'EPIC', heldItem: 'PET_ITEM_TIER_BOOST' };
+  const active = (as) => {
+    const res = new Map([...resource, ['HYPERION', { ...resource.get('HYPERION'), stats: { ...resource.get('HYPERION').stats, ATTACK_SPEED: as / 1.5 } }]]);
+    const ctx = makeContext({ cls: 'mage', cataLevel: 50, resource: res });
+    const w = weightsFor('mage');
+    const l = buildLoadout(profile([newItem('HYPERION', res)], { pets: [pet] }), ctx, w);
+    return { pet: l.activePets.dragon, as: evaluate(l, ctx, w).attackSpeeds.dragon };
+  };
+  const fast = active(76);
+  assert.ok(fast.as > 81.9 && fast.as < 100, fast.as);
+  assert.equal(fast.pet?.type, 'ENDER_DRAGON');
+  assert.equal(active(20).pet, null);
 });
 
 test("Chimera on a mage weapon copies the pet's stats, boosted by stars and cata (attack speed stars only)", () => {
@@ -1400,6 +1644,25 @@ test('Mage LCM: a dragon set weapon counts per target (Smite blade for withers, 
   assert.equal(buildLoadout(profile(owned), arch, weightsFor('arch', null, 'lcm')).dragonGear ?? null, null);
 });
 
+test('Mage LCM with one boss picked: one gear set, picked and tuned for that boss', () => {
+  const owned = items([{ id: 'HYPERION', enchants: { smite: 7 } }, { id: 'HYPERION', enchants: { ender_slayer: 7 } }]);
+  const run = (target) => {
+    const ctx = makeContext({ cls: 'mage', cataLevel: 50, mageLevel: 50, combatLevel: 60, resource });
+    const weights = weightsFor('mage', target, 'lcm');
+    const l = buildLoadout(profile(owned), ctx, weights);
+    return { l, r: evaluate(l, ctx, weights) };
+  };
+  const both = run(null);
+  const dragon = run('dragon');
+  assert.equal(dragon.l.weapon.enchants.ender_slayer, 7);
+  assert.equal(dragon.l.dragonGear ?? null, null);
+  close(dragon.r.dragon, both.r.dragon);
+  const wither = run('wither');
+  assert.equal(wither.l.weapon.enchants.smite, 7);
+  assert.equal(wither.l.dragonGear ?? null, null);
+  close(wither.r.wither, both.r.wither);
+});
+
 test('dual wield: a second Prosecute Hyperion with Execute costs the full first copy, adds 50% additive, doubles later upgrades', () => {
   const ctx = makeContext({ cls: 'mage', cataLevel: 50, mageLevel: 50, combatLevel: 60, resource });
   const weights = weightsFor('mage', null, 'lcm');
@@ -1413,6 +1676,26 @@ test('dual wield: a second Prosecute Hyperion with Execute costs the full first 
   const star = availableUpgrades(next, ctx, prices).find((u) => u.label === '1st Master Star on Hyperion (both copies)');
   close(star.cost, 2 * 8e6);
   assert.ok(!availableUpgrades(next, ctx, prices).some((u) => u.label.startsWith('Dual wield')));
+});
+
+test('clear set: master stars and the medallion raise Wither Impact base damage, and Dominance counts', () => {
+  const w = weightsFor('mage', null, 'rcm');
+  const dmg = (over, { masterStars = 0, medal = false, ...prof } = {}) => {
+    const ctx = makeContext({ cls: 'mage', cataLevel: 50, combatLevel: 60, resource, mode: 'rcm', secrets: 50000, ...over });
+    const l = buildLoadout(profile([{ ...scrolled(newItem('HYPERION', resource)), masterStars }], prof), ctx, w);
+    if (medal) l.owned.add('GENERAL_MEDALLION');
+    const r = evaluate(l, ctx, w);
+    const s = r.stats.wither;
+    return r.wither / ((1 + (s.intelligence / 100) * 0.3) * (1 + s.abilityDamage / 100));
+  };
+  close(dmg({}), 10000 * 6.35 * 3.1);
+  close(dmg({}, { masterStars: 5 }), 10000 * 6.6 * 3.1);
+  close(dmg({}, { medal: true }), 10000 * 6.4 * 3.1);
+  // Master stars do nothing in Normal Mode.
+  close(dmg({ floorMode: 'normal' }, { masterStars: 5 }), 10000 * 6.35 * 3.1);
+  // Thorn X: +15% more additive. Power Dragon (bosses) does nothing on clear mobs.
+  close(dmg({}, { shards: { THORN: 10 } }), 10000 * 6.35 * 3.25);
+  close(dmg({}, { shards: { POWER_DRAGON: 10 } }), 10000 * 6.35 * 3.1);
 });
 
 test('clear set: Implosion Belt x1.25, F7 lists no master stars, no enrichment swaps; power stones cost 9', () => {

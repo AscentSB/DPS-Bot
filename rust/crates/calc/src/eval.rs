@@ -11,7 +11,7 @@ use dps_core::config::constants::*;
 use dps_core::config::enchants::enchant;
 use dps_core::config::essence::ESSENCE_PERKS;
 use dps_core::config::item_stats::ITEM_STATS;
-use dps_core::config::profile::{BLOOD_CHALICE_FEROCITY, BLOOD_CHALICE_ID, };
+use dps_core::config::profile::TOGGLED_ACCESSORIES;
 use dps_core::config::upgrades::{ExtraUpgrade, EXTRA_UPGRADES};
 use dps_core::formulas::*;
 use dps_core::jsmath;
@@ -243,7 +243,30 @@ pub struct TuningAllocation {
     pub dps_points: f64,
 }
 
-/// JS `tuningAllocation(points, speed, ctx, attackSpeed, asMult)`; `speed_cap_bonus` is `ctx.speedCapBonus ?? 0`.
+/// JS `usefulAttackSpeedPoints(points, bucket, weapon, ctx)`: the points that make the weapon hit faster, at most
+/// `points`. Hits land on whole ticks, so points between two ticks (or past the last one) add nothing.
+fn useful_attack_speed_points(model: &Model, ctx: &Ctx, points: f64, bucket: &Bucket, weapon: Option<ItemId>) -> f64 {
+    let per_point = TUNING_PER_POINT_ATTACK_SPEED * (1.0 + bucket.get(Stat::AdditiveAttackSpeed));
+    let now = attack_speed_of(bucket);
+    let rate = |n: f64| volleys_per_second(model, weapon, now + n * per_point, ctx);
+    let best = rate(points);
+    if !(best > rate(0.0)) {
+        return 0.0;
+    }
+    let (mut lo, mut hi) = (0.0, points);
+    while hi - lo > 1.0 {
+        let mid = ((lo + hi) / 2.0).floor();
+        if rate(mid) >= best {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    hi
+}
+
+/// JS `tuningAllocation(points, speed, ctx, attackSpeed, asMult, usefulPoints)`; `speed_cap_bonus` is
+/// `ctx.speedCapBonus ?? 0`.
 pub fn tuning_allocation(
     points: f64,
     speed: f64,
@@ -251,11 +274,14 @@ pub fn tuning_allocation(
     speed_cap_bonus: f64,
     attack_speed: f64,
     as_mult: f64,
+    useful_points: Option<f64>,
 ) -> TuningAllocation {
-    let as_points = jsmath::min(
-        points,
-        jsmath::max(0.0, ((ATTACK_SPEED_CAP - attack_speed) / (TUNING_PER_POINT_ATTACK_SPEED * as_mult) - 1e-9).ceil()),
-    );
+    let as_points = useful_points.unwrap_or_else(|| {
+        jsmath::min(
+            points,
+            jsmath::max(0.0, ((ATTACK_SPEED_CAP - attack_speed) / (TUNING_PER_POINT_ATTACK_SPEED * as_mult) - 1e-9).ceil()),
+        )
+    });
     let left = points - as_points;
     // The cap is dungeon speed (over 100 counts for 2/3), so points fill the stat sheet up to sheetSpeedFor(cap).
     let target = sheet_speed_for(ctx.speed_cap() + speed_cap_bonus);
@@ -298,7 +324,7 @@ fn truthy(x: Option<f64>) -> Option<f64> {
     x.filter(|&v| v != 0.0 && !v.is_nan())
 }
 
-fn set_bonuses(model: &Model, armor: &SlotMap, cls: Class) -> Loose {
+fn set_bonuses(model: &Model, armor: &SlotMap, equipment: &SlotMap, cls: Class) -> Loose {
     use dps_core::config::armor_sets::ARMOR_SETS;
     let mut out = Loose::new();
     for (i, s) in ARMOR_SETS.iter().enumerate() {
@@ -308,7 +334,7 @@ fn set_bonuses(model: &Model, armor: &SlotMap, cls: Class) -> Loose {
             }
         }
         let mut n = 0u32;
-        for it in armor.values() {
+        for it in armor.values().chain(equipment.values()) {
             if model.flags(it).set_mask & (1 << i) != 0 {
                 n += 1;
             }
@@ -437,7 +463,7 @@ fn pre_pet<'l>(
             b.add_one(Stat::AdditiveAttackSpeed, lg, 1.0);
             b.add_one(Stat::AdditiveCritChance, lg, 1.0);
         }
-        b.add_loose(&set_bonuses(model, &g.armor, cls), 1.0);
+        b.add_loose(&set_bonuses(model, &g.armor, &g.equipment, cls), 1.0);
 
         // Extras.
         b.add_loose(&ex_global, 1.0);
@@ -574,9 +600,13 @@ fn post_pet<'a>(model: &'a Model, ctx: &Ctx, l: &Loadout, gears: &[GearView; 2],
 
         // Accessory bag.
         b.add_loose(&acc.stats, 1.0);
-        // Handy Blood Chalice toggled on (ctx.blood_chalice, only set by its profile upgrade row).
-        if ctx.blood_chalice && model.find_kind(BLOOD_CHALICE_ID).is_some_and(|k| model.bag_get(l.accessories, k).is_some()) {
-            b.add_one(Stat::Ferocity, BLOOD_CHALICE_FEROCITY, 1.0);
+        // Accessories toggled on (ctx.toggled, only set by their profile upgrade rows).
+        for (i, a) in TOGGLED_ACCESSORIES.iter().enumerate() {
+            if ctx.toggled & (1 << i) != 0 && model.find_kind(a.id).is_some_and(|k| model.bag_get(l.accessories, k).is_some()) {
+                for &(stat, v) in a.stats {
+                    b.add_one(stat, v, 1.0);
+                }
+            }
         }
         if weapon_is_bow {
             let bow = b.get(Stat::BowDamage);
@@ -611,36 +641,26 @@ fn tuned(
     view_weapon: Option<ItemId>,
     targets: &[usize],
 ) -> (f64, TuningAllocation) {
-    let speed_target = if targets.len() == 1 { targets[0] } else { 0 };
+    let speed_target = ctx.single_boss.unwrap_or(if targets.len() == 1 { targets[0] } else { 0 });
     let speed_before = pre.speeds[speed_target];
-    let as_need = |b: &Bucket| {
-        (ATTACK_SPEED_CAP - attack_speed_of(b)) / (TUNING_PER_POINT_ATTACK_SPEED * (1.0 + b.get(Stat::AdditiveAttackSpeed)))
-    };
     // F7 has no dragons, so the dragon pet's attack speed never sets the points.
-    let fought: &[usize] = if ctx.floor_mode == FloorMode::Normal && targets.len() > 1 { &[0] } else { targets };
-    let mut binding = fought[0];
-    if fought.len() > 1 {
-        let mut best = as_need(&pre.buckets[binding]);
-        for &t in fought {
-            let v = as_need(&pre.buckets[t]);
-            if v > best {
-                binding = t;
-                best = v;
-            }
-        }
-    }
+    let fought: &[usize] = match ctx.single_boss {
+        Some(0) => &[0],
+        Some(_) => &[1],
+        None if ctx.floor_mode == FloorMode::Normal && targets.len() > 1 => &[0],
+        None => targets,
+    };
     // Attack speed only matters for shortbows (shots per second) and the mage beam.
     let needs_attack_speed = (ctx.cls == Class::Mage && !ctx.d.rcm)
         || view_weapon.and_then(|w| model.flags(w).shot_ticks).is_some_and(|t| t != 0.0 && !t.is_nan());
     let speed_cap_bonus = pre.pets[speed_target].and_then(|p| p.special.speed_cap_bonus).unwrap_or(0.0);
-    let alloc = tuning_allocation(
-        pre.tuning_points,
-        speed_before,
-        ctx,
-        speed_cap_bonus,
-        if needs_attack_speed { attack_speed_of(&pre.buckets[binding]) } else { ATTACK_SPEED_CAP },
-        1.0 + pre.buckets[binding].get(Stat::AdditiveAttackSpeed),
-    );
+    let attack_speed_points = if needs_attack_speed {
+        fought.iter().map(|&t| useful_attack_speed_points(model, ctx, pre.tuning_points, &pre.buckets[t], view_weapon)).fold(0.0, f64::max)
+    } else {
+        0.0
+    };
+    let alloc =
+        tuning_allocation(pre.tuning_points, speed_before, ctx, speed_cap_bonus, ATTACK_SPEED_CAP, 1.0, Some(attack_speed_points));
     for &t in targets {
         let b = &mut pre.buckets[t];
         b.add_one(Stat::AttackSpeed, alloc.attack_speed, 1.0);
@@ -741,13 +761,15 @@ pub fn evaluate_with_base(
         if rcm {
             // One Wither Impact cast against a clear mob.
             let has_blade = weapon.is_some_and(|w| w.has_wi);
+            // The base damage scales like the blade's own stats: Catacombs, stars, master stars (Master Mode) and the medallion.
+            let blade_multiplier = g.weapon.map_or(0.0, |w| model.dungeon_flat(w, variant));
             let loving = if g.armor.get(CHESTPLATE).is_some_and(|c| model.flags(c).loving) { LOVING_ABILITY_MULTIPLIER } else { 1.0 };
             let implosion = if g.equipment.get(BELT).is_some_and(|c| model.flags(c).implosion_belt) { IMPLOSION_BELT_MULTIPLIER } else { 1.0 };
             result.damage[t] = if has_blade {
                 rcm_damage(
                     &base,
                     0.0,
-                    cata_boost(ctx.cata_level),
+                    blade_multiplier,
                     buckets[t].get(Stat::MagicAdditive) + ctx.d.class_additive_damage,
                     loving * implosion,
                 )
@@ -757,25 +779,26 @@ pub fn evaluate_with_base(
             result.stats[t] = base;
             continue;
         }
-        let overload = weapon.is_some_and(|w| w.overload);
+        let overload = weapon.map_or(0.0, |w| w.overload);
         let pet_deaths_touch = l.active_pets[t]
             .map(|p| model.pet_stats(p, l.bank).special.deaths_touch.unwrap_or(0.0))
             .unwrap_or(0.0);
         let boss_dps = |s: &FinalStats| -> f64 {
-            let hit_with_ol = |m: f64, ol: bool| -> f64 {
+            let hit_with_ol = |m: f64, ol: f64, extra_additive: f64| -> f64 {
                 match cls {
                     Class::Arch => archer_damage(s, defense, ctx.d.archer_multiplier * m, ol),
-                    Class::Bers => berserker_damage(s, defense, 0.0, m, ol),
+                    Class::Bers => berserker_damage(s, defense, extra_additive, m, ol),
                     Class::Mage => mage_damage(s, defense, m),
                 }
             };
-            let hit_with = |m: f64| hit_with_ol(m, overload);
+            let hit_with = |m: f64| hit_with_ol(m, overload, 0.0);
             let mut dmg = hit_with(fabled);
-            // Ferocity (Berserker vs withers only), capped at FEROCITY_CAP. Ferocity procs never overload.
+            // Ferocity (Berserker vs withers only), capped at FEROCITY_CAP. Ferocity procs never overload, and take
+            // ferocityDamage (Skeletor is ranged, Barbarian Duke X melee).
             if cls == Class::Bers && t == 0 {
                 let ferocity = (buckets[t].get(Stat::Ferocity) * (1.0 + buckets[t].get(Stat::AdditiveFerocity))).min(FEROCITY_CAP);
                 if ferocity > 0.0 {
-                    dmg += FEROCITY_EFFECTIVENESS * (ferocity / 100.0) * hit_with_ol(fabled * ctx.d.berserk_melee_multiplier, false);
+                    dmg += FEROCITY_EFFECTIVENESS * (ferocity / 100.0) * hit_with_ol(fabled * ctx.d.berserk_melee_multiplier, 0.0, buckets[t].get(Stat::FerocityDamage));
                 }
             }
             // Thunderlord: every 3rd hit adds lightning for a % of the hit.

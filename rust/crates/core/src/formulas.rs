@@ -210,30 +210,31 @@ pub struct FinalStats {
     pub ability_damage: f64,
 }
 
-/// JS `expectedHit(s, defense, overload = true)`.
+/// JS `expectedHit(s, defense, overload = 0)`. `overload`: Overload level on the bow.
 #[inline]
-pub fn expected_hit(s: &FinalStats, defense: f64, overload: bool) -> f64 {
+pub fn expected_hit(s: &FinalStats, defense: f64, overload: f64) -> f64 {
     let non_crit = s.damage * (1.0 + s.strength / 100.0) * (1.0 + s.additive_damage / 100.0) * defense_multiplier(defense);
     let crit = non_crit * (1.0 + s.crit_damage / 100.0);
-    let cc = if overload { s.crit_chance / 100.0 } else { jsmath::min(s.crit_chance / 100.0, 1.0) };
+    let cc = if overload > 0.0 { s.crit_chance / 100.0 } else { jsmath::min(s.crit_chance / 100.0, 1.0) };
     if cc <= 1.0 {
         return crit * cc + non_crit * (1.0 - cc);
     }
+    let mega = 1.0 + OVERLOAD_PER_LEVEL * overload;
     if cc < 2.0 {
-        return crit * (2.0 - cc) + OVERLOAD_MULTIPLIER * crit * (cc - 1.0);
+        return crit * (2.0 - cc) + mega * crit * (cc - 1.0);
     }
-    OVERLOAD_MULTIPLIER * crit
+    mega * crit
 }
 
-/// JS `archerDamage(s, defense, classMultiplier = 1, overload = false)`.
+/// JS `archerDamage(s, defense, classMultiplier = 1, overload = 0)`.
 #[inline]
-pub fn archer_damage(s: &FinalStats, defense: f64, class_multiplier: f64, overload: bool) -> f64 {
+pub fn archer_damage(s: &FinalStats, defense: f64, class_multiplier: f64, overload: f64) -> f64 {
     expected_hit(s, defense, overload) * class_multiplier
 }
 
-/// JS `berserkerDamage(s, defense, baseAdditiveDamage = 0, multiplier = 1, overload = false)`.
+/// JS `berserkerDamage(s, defense, baseAdditiveDamage = 0, multiplier = 1, overload = 0)`.
 #[inline]
-pub fn berserker_damage(s: &FinalStats, defense: f64, base_additive_damage: f64, multiplier: f64, overload: bool) -> f64 {
+pub fn berserker_damage(s: &FinalStats, defense: f64, base_additive_damage: f64, multiplier: f64, overload: f64) -> f64 {
     let s2 = FinalStats { additive_damage: s.additive_damage + base_additive_damage, ..*s };
     expected_hit(&s2, defense, overload) * multiplier
 }
@@ -241,14 +242,14 @@ pub fn berserker_damage(s: &FinalStats, defense: f64, base_additive_damage: f64,
 /// JS `mageDamage(s, defense, multiplier = 1)`: one mage beam (no overload).
 #[inline]
 pub fn mage_damage(s: &FinalStats, defense: f64, multiplier: f64) -> f64 {
-    expected_hit(s, defense, false) * multiplier * (MAGE_BEAM_BASE + MAGE_BEAM_PER_INTELLIGENCE * s.intelligence)
+    expected_hit(s, defense, 0.0) * multiplier * (MAGE_BEAM_BASE + MAGE_BEAM_PER_INTELLIGENCE * s.intelligence)
 }
 
-/// JS `rcmDamage(s, defense, cataStatBoost, magicAdditive = 0, multiplier = 1)`: one Wither Impact cast.
+/// JS `rcmDamage(s, defense, bladeMultiplier, magicAdditive = 0, multiplier = 1)`: one Wither Impact cast.
 #[inline]
-pub fn rcm_damage(s: &FinalStats, defense: f64, cata_stat_boost: f64, magic_additive: f64, multiplier: f64) -> f64 {
+pub fn rcm_damage(s: &FinalStats, defense: f64, blade_multiplier: f64, magic_additive: f64, multiplier: f64) -> f64 {
     let hit = WITHER_IMPACT_BASE
-        * (1.0 + cata_stat_boost)
+        * blade_multiplier
         * (1.0 + (s.intelligence / 100.0) * WITHER_IMPACT_SCALING)
         * (1.0 + s.ability_damage / 100.0)
         * (1.0 + magic_additive / 100.0)

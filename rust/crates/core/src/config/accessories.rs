@@ -119,7 +119,7 @@ pub static POWERS: &[Power] = &[
         bonus: &[],
     },
     // Stone powers.
-    Power { key: "forceful", stats: &[st!(strength, 75.0), st!(critDamage, 20.0)], bonus: &[] },
+    Power { key: "forceful", stats: &[st!(strength, 75.0), st!(critDamage, 20.0)], bonus: &[(Stat::Ferocity, 4.0)] },
     Power {
         key: "bloody",
         stats: &[st!(strength, 45.0), st!(critDamage, 45.0), st!(intelligence, 10.0)],
@@ -133,16 +133,20 @@ pub static POWERS: &[Power] = &[
     Power {
         key: "shaded",
         stats: &[st!(strength, 20.0), st!(critDamage, 75.0), st!(speed, 5.0)],
-        bonus: &[(Stat::AttackSpeed, 3.0)],
+        bonus: &[(Stat::AttackSpeed, 3.0), (Stat::Ferocity, 3.0)],
     },
     Power {
         key: "sanguisuge",
         stats: &[st!(strength, 60.0), st!(critDamage, 20.0), st!(critChance, 10.0)],
         bonus: &[(Stat::Intelligence, 100.0)],
     },
-    Power { key: "bizarre", stats: &[st!(intelligence, 120.0)], bonus: &[] },
+    Power {
+        key: "bizarre",
+        stats: &[st!(intelligence, 120.0), st!(strength, -10.0), st!(critDamage, -10.0)],
+        bonus: &[(Stat::AbilityDamage, 5.0)],
+    },
     Power { key: "adept", stats: &[st!(intelligence, 10.0)], bonus: &[] },
-    Power { key: "sighted", stats: &[st!(intelligence, 100.0)], bonus: &[] },
+    Power { key: "sighted", stats: &[st!(intelligence, 100.0)], bonus: &[(Stat::AbilityDamage, 3.0)] },
     Power {
         key: "crumbly",
         stats: &[st!(intelligence, 15.0), st!(critChance, 5.0), st!(attackSpeed, 10.0)],
@@ -195,7 +199,7 @@ pub static POWERS: &[Power] = &[
     Power {
         key: "scorching",
         stats: &[st!(strength, 35.0), st!(critDamage, 40.0), st!(attackSpeed, 25.0)],
-        bonus: &[],
+        bonus: &[(Stat::Ferocity, 7.0)],
     },
     Power { key: "pleasant", stats: &[], bonus: &[] },
     Power { key: "sweet", stats: &[st!(speed, 10.0)], bonus: &[(Stat::Speed, 5.0)] },
@@ -350,7 +354,8 @@ pub fn enrichment(kind: &str) -> Option<&'static Enrichment> {
     ENRICHMENTS.iter().find(|e| e.kind == kind)
 }
 
-pub const ENRICHABLE_RARITIES: [&str; 5] = ["LEGENDARY", "MYTHIC", "DIVINE", "SPECIAL", "VERY_SPECIAL"];
+/// Special and Very Special accessories cannot be enriched, and ones enriched earlier give no point.
+pub const ENRICHABLE_RARITIES: [&str; 3] = ["LEGENDARY", "MYTHIC", "DIVINE"];
 
 /// JS `CLASS_TUNING_STATS[cls]`.
 #[inline]

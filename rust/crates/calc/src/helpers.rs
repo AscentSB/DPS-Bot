@@ -2,6 +2,7 @@
 
 use dps_core::config::accessories::NO_RECOMB;
 use dps_core::config::constants::*;
+use dps_core::config::item_stats::{ASSUMED_KILL_DIGITS, KILL_DIGIT_CAP};
 use dps_core::config::item_upgrades::item_upgrades;
 use dps_core::data::{accessory_chain_position, accessory_family, fragged};
 use dps_core::drops::drop_base_rarity;
@@ -44,6 +45,15 @@ pub fn can_recomb(item: &ItemState, resource: &Resource) -> bool {
     !item.recomb && item_rarity(&item.base_rarity, true, &item.id) != item.base_rarity
 }
 
+/// JS `killDigits(item)`: digits on an item's kill counter that count. A bought one gets `ASSUMED_KILL_DIGITS`.
+pub fn kill_digits(item: &ItemState) -> f64 {
+    match item.kills {
+        None => ASSUMED_KILL_DIGITS,
+        Some(k) if k > 0.0 => (dps_core::jsfmt::floor_digits(k) as f64).min(KILL_DIGIT_CAP),
+        Some(_) => 0.0,
+    }
+}
+
 /// JS `newItem(id, resource)`: a clean item bought from the market. Dungeonizable gear is assumed converted and
 /// 5-starred.
 pub fn new_item(id: &str, resource: &Resource) -> ItemState {
@@ -68,6 +78,7 @@ pub fn new_item(id: &str, resource: &Resource) -> ItemState {
         pet: None,
         floor: None,
         stat_boost: None,
+        kills: None,
         dual_wield: false,
     }
 }

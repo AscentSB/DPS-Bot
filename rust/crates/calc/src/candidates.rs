@@ -70,10 +70,13 @@ const PET_ITEM_STATS: [Stat; 6] =
 const SCROLL_NAMES: [(&str, &str); 3] =
     [("IMPLOSION_SCROLL", "Implosion"), ("SHADOW_WARP_SCROLL", "Shadow Warp"), ("WITHER_SHIELD_SCROLL", "Wither Shield")];
 
-/// One upgrade the planner can take (JS `{ label, cost, source, apply, unverified?, group?, stacksOn?, repick?,
+/// One upgrade the planner can take (JS `{ key, label, cost, source, apply, unverified?, group?, stacksOn?, repick?,
 /// armorSlot?, armorId?, bank? }`).
 #[derive(Clone, Debug)]
 pub struct Candidate {
+    /// What the step is (kind, slot, item id, gem slot, level, ...), whatever its label says. No two steps in one list share
+    /// a key, and the planner bans steps by it.
+    pub key: Arc<str>,
     pub label: Arc<str>,
     pub cost: f64,
     pub source: Arc<str>,
@@ -180,6 +183,7 @@ struct BuyKey {
 }
 
 struct BuyTemplate {
+    key: Arc<str>,
     label: Arc<str>,
     cost: f64,
     source: Arc<str>,
@@ -192,6 +196,7 @@ struct BuyTemplate {
 
 struct PetVariant {
     id: PetId,
+    key: String,
     label: String,
     parts: Vec<Part>,
 }
@@ -301,7 +306,35 @@ struct GemUp {
     unlock: bool,
     parts: Vec<Part>,
     slot_key: String,
+    slot_name: String,
     unlocked_before: bool,
+}
+
+/// JS `gemSlotName(slots, i, gem)`: the slot a gem goes in, for the label of a step that unlocks it: just "slot" when the
+/// item has one slot for that gem, else its type ("Combat slot"), its number when they are all the same type ("slot 2"),
+/// or both.
+fn gem_slot_name(slots: &[dps_core::model::GemSlot], i: usize, gem: &str) -> String {
+    let fits: Vec<(usize, &str)> = slots
+        .iter()
+        .enumerate()
+        .map(|(j, s)| (j, s.slot_type.as_str()))
+        .filter(|(_, ty)| slot_gems(ty).map_or(*ty == gem, |list| list.contains(&gem)))
+        .collect();
+    if fits.len() < 2 {
+        return "slot".to_string();
+    }
+    let ty = slots[i].slot_type.as_str();
+    let same: Vec<usize> = fits.iter().filter(|(_, t)| *t == ty).map(|&(j, _)| j).collect();
+    let prefix = if same.len() == fits.len() { String::new() } else { format!("{} ", title_lower(ty)) };
+    let number = if same.len() > 1 { format!(" {}", same.iter().position(|&j| j == i).map_or(0, |p| p + 1)) } else { String::new() };
+    format!("{prefix}slot{number}")
+}
+
+/// JS `buyName(id, resource)`: an item's name in a "Buy" label. A fragged item has the same name as the plain one, so it
+/// says which one it is.
+fn buy_name(id: &str, resource: &Resource) -> String {
+    let name = clean_name(resource.get(id).and_then(|i| i.name.as_deref()).unwrap_or(id));
+    if id.starts_with("STARRED_") { format!("fragged {name}") } else { name }
 }
 
 /// JS `gemUpgrades(item, ctx)`.
@@ -313,7 +346,7 @@ fn gem_upgrades(st: &ItemState, info: Option<&ItemInfo>, upgrade_max: bool) -> V
     let rarity = stat_rarity(item_rarity_of(st)).to_string();
     let mut counts: Vec<(String, usize)> = Vec::new();
     let mut out = Vec::new();
-    for slot in slots {
+    for (i, slot) in slots.iter().enumerate() {
         let ty = slot.slot_type.as_str();
         let index = match counts.iter_mut().find(|(t, _)| t == ty) {
             Some((_, n)) => {
@@ -349,7 +382,7 @@ fn gem_upgrades(st: &ItemState, info: Option<&ItemInfo>, upgrade_max: bool) -> V
                 if !unlocked {
                     push_slot_costs(&mut parts, slot.costs.as_deref().unwrap_or(&[]));
                 }
-                out.push(GemUp { gem, quality, unlock: !unlocked, parts, slot_key: key.clone(), unlocked_before: unlocked });
+                out.push(GemUp { gem, quality, unlock: !unlocked, parts, slot_key: key.clone(), slot_name: gem_slot_name(slots, i, gem), unlocked_before: unlocked });
             }
         }
     }
@@ -434,11 +467,12 @@ impl<'a> B<'a> {
         self.ctx.cls
     }
 
-    /// JS `push(label, parts, apply, extra)`: the edit is only built when the parts are priced.
-    fn push(&mut self, label: String, parts: &[Part], extra: Extra, edit: impl FnOnce(&mut Model, &mut BagCache) -> Edit) {
+    /// JS `push(key, label, parts, apply, extra)`: the edit is only built when the parts are priced.
+    fn push(&mut self, key: String, label: String, parts: &[Part], extra: Extra, edit: impl FnOnce(&mut Model, &mut BagCache) -> Edit) {
         if let Some((cost, source)) = price_parts(parts, self.prices) {
             let edit = edit(self.model, &mut self.g.bag_cache);
             self.ups.push(Candidate {
+                key: Arc::from(key),
                 label: Arc::from(label + &npc_note(parts, self.prices, self.resource)),
                 cost,
                 source: Arc::from(source),
@@ -455,12 +489,12 @@ impl<'a> B<'a> {
     }
 
     /// `pushItem`: a dual-wielded weapon buys every upgrade twice.
-    fn push_item(&mut self, dual: bool, label: String, parts: Vec<Part>, extra: Extra, edit: impl FnOnce(&mut Model, &mut BagCache) -> Edit) {
+    fn push_item(&mut self, dual: bool, key: String, label: String, parts: Vec<Part>, extra: Extra, edit: impl FnOnce(&mut Model, &mut BagCache) -> Edit) {
         if dual {
             let parts: Vec<Part> = parts.iter().map(|p| p.doubled()).collect();
-            self.push(format!("{label} (both copies)"), &parts, extra, edit);
+            self.push(key, format!("{label} (both copies)"), &parts, extra, edit);
         } else {
-            self.push(label, &parts, extra, edit);
+            self.push(key, label, &parts, extra, edit);
         }
     }
 
@@ -568,6 +602,7 @@ impl<'a> B<'a> {
             let st: ItemState = self.model.item(item).clone();
             let name = clean_name(&st.name);
             let slot = l.slot_name(self.model, item, copy);
+            let item_key = format!("{slot}/{}", st.id);
             let cat = st.category.as_deref();
             let is_accessory = cat == Some(ACCESSORY_CATEGORY);
             let weapon_like = cat.is_some_and(is_weapon_category)
@@ -595,7 +630,7 @@ impl<'a> B<'a> {
                     let label = format!("{} Hyperion: a second {name} like yours with {ult_name} {} (yours stays the {} one)", up(want), roman(level), up(kind));
                     let mut parts = vec![Part::owned(st.id.clone())];
                     parts.extend(copy_parts(&cs, self.prices));
-                    self.push(label, &parts, group(format!("{slot}:otherHyperion")), |m, bc| {
+                    self.push(format!("{item_key}/otherHyperion"), label, &parts, group(format!("{slot}:otherHyperion")), |m, bc| {
                         let next = m.intern_item(cs);
                         Self::replace(l, m, bc, item, copy, next, ReplacePost::None)
                     });
@@ -630,7 +665,7 @@ impl<'a> B<'a> {
                     }
                 };
                 let parts = if parts.is_empty() { vec![Part::Coins(1.0)] } else { parts };
-                self.push(label, &parts, group(format!("{slot}:dualwield")), |m, bc| {
+                self.push(format!("{item_key}/dualwield"), label, &parts, group(format!("{slot}:dualwield")), |m, bc| {
                     let next = m.modify_item(item, |s| s.dual_wield = true);
                     let post = match spare {
                         Some(s) => ReplacePost::RemoveSpare(s),
@@ -658,14 +693,14 @@ impl<'a> B<'a> {
                             format!("{} Master Star", ordinal(MAX_MASTER_STARS as i32))
                         }
                     );
-                    self.push_item(dual, label, parts, Extra::default(), |m, bc| {
+                    self.push_item(dual, format!("{item_key}/masterStar:{MAX_MASTER_STARS}"), label, parts, Extra::default(), |m, bc| {
                         let next = m.modify_item(item, |s| s.master_stars = MAX_MASTER_STARS as i32);
                         Self::replace(l, m, bc, item, copy, next, ReplacePost::None)
                     });
                 } else {
                     let label = format!("{} Master Star on {name}", ordinal(ms + 1));
                     let part = MASTER_STAR_IDS.get(ms.max(0) as usize).map(|&i| Part::id(i)).unwrap_or(Part::owned("undefined".to_string()));
-                    self.push_item(dual, label, vec![part], Extra::default(), |m, bc| {
+                    self.push_item(dual, format!("{item_key}/masterStar:{}", ms + 1), label, vec![part], Extra::default(), |m, bc| {
                         let next = m.modify_item(item, |s| s.master_stars = ms + 1);
                         Self::replace(l, m, bc, item, copy, next, ReplacePost::None)
                     });
@@ -729,7 +764,7 @@ impl<'a> B<'a> {
                         let gname = format!("{slot}:enchant:{}", ench.key);
                         let extra = Extra { group: Some(gname.clone()), stacks_on: way.stacks.then(|| gname.clone()), ..Default::default() };
                         let key = ench.key;
-                        self.push_item(dual, label, way.parts, extra, |m, bc| {
+                        self.push_item(dual, format!("{item_key}/enchant:{key}:{lv}"), label, way.parts, extra, |m, bc| {
                             let next = m.modify_item(item, |s| {
                                 s.enchants.insert(key.to_string(), lv);
                                 for c in ench.conflicts {
@@ -750,20 +785,20 @@ impl<'a> B<'a> {
                 if hpb < hot_max {
                     let n = hot_max - hpb;
                     let label = format!("{n} Hot Potato Book{} on {name}", if n > 1 { "s" } else { "" });
-                    self.push_item(dual, label, vec![Part::qty(HOT_POTATO.id, n as f64)], Extra::default(), |m, bc| {
+                    self.push_item(dual, format!("{item_key}/potato:{hot_max}"), label, vec![Part::qty(HOT_POTATO.id, n as f64)], Extra::default(), |m, bc| {
                         let next = m.modify_item(item, |s| s.hpb = hot_max);
                         Self::replace(l, m, bc, item, copy, next, ReplacePost::None)
                     });
                 } else if hpb < hot_max + fuming_max {
                     let n = hot_max + fuming_max - hpb;
                     let label = format!("{n} Fuming Potato Book{} on {name}", if n > 1 { "s" } else { "" });
-                    self.push_item(dual, label, vec![Part::qty(FUMING_POTATO.id, n as f64)], Extra::default(), |m, bc| {
+                    self.push_item(dual, format!("{item_key}/potato:{}", hot_max + fuming_max), label, vec![Part::qty(FUMING_POTATO.id, n as f64)], Extra::default(), |m, bc| {
                         let next = m.modify_item(item, |s| s.hpb = hot_max + fuming_max);
                         Self::replace(l, m, bc, item, copy, next, ReplacePost::None)
                     });
                 }
                 if !st.art_of_war {
-                    self.push_item(dual, format!("The Art of War on {name}"), vec![Part::id(ART_OF_WAR_ID)], Extra::default(), |m, bc| {
+                    self.push_item(dual, format!("{item_key}/artOfWar"), format!("The Art of War on {name}"), vec![Part::id(ART_OF_WAR_ID)], Extra::default(), |m, bc| {
                         let next = m.modify_item(item, |s| s.art_of_war = true);
                         Self::replace(l, m, bc, item, copy, next, ReplacePost::None)
                     });
@@ -776,7 +811,7 @@ impl<'a> B<'a> {
                     let label = format!("Frag {name} ({})", parts_text(frag.parts));
                     let parts: Vec<Part> = frag.parts.iter().map(|p| Part::qty(p.id, p.qty)).collect();
                     let new_name = clean_name(finfo.name.as_deref().unwrap_or(&st.name));
-                    self.push_item(dual, label, parts, Extra::default(), |m, bc| {
+                    self.push_item(dual, format!("{item_key}/into:{}", frag.id), label, parts, Extra::default(), |m, bc| {
                         let next = m.modify_item(item, |s| {
                             s.id = frag.id.to_string();
                             s.name = new_name;
@@ -798,7 +833,7 @@ impl<'a> B<'a> {
                 let parts: Vec<Part> = up.parts.iter().map(|p| Part::qty(p.id, p.qty)).collect();
                 let new_name = clean_name(uinfo.name.as_deref().unwrap_or(&st.name));
                 let base_rarity = drop_base_rarity(up.id, resource).to_string();
-                self.push_item(dual, label, parts, Extra::default(), |m, bc| {
+                self.push_item(dual, format!("{item_key}/into:{}", up.id), label, parts, Extra::default(), |m, bc| {
                     let next = m.modify_item(item, |s| {
                         s.id = up.id.to_string();
                         s.name = new_name;
@@ -811,7 +846,7 @@ impl<'a> B<'a> {
 
             // Recombobulator.
             if can_recomb(&st, resource) {
-                self.push_item(dual, format!("Recombobulate {name}"), vec![Part::id(RECOMBOBULATOR_ID)], Extra::default(), |m, bc| {
+                self.push_item(dual, format!("{item_key}/recomb"), format!("Recombobulate {name}"), vec![Part::id(RECOMBOBULATOR_ID)], Extra::default(), |m, bc| {
                     let next = m.modify_item(item, |s| s.recomb = true);
                     Self::replace(l, m, bc, item, copy, next, ReplacePost::None)
                 });
@@ -831,7 +866,7 @@ impl<'a> B<'a> {
                     let label = format!("{} reforge on {name}{}", reforge.name, if reforge.stone.is_some() { "" } else { " (blacksmith)" });
                     let parts = reforge_cost_cached(reforge, &st.id, cat, &mut rolls);
                     let key = reforge.key;
-                    self.push_item(dual, label, parts, group(format!("{slot}:reforge")), |m, bc| {
+                    self.push_item(dual, format!("{item_key}/reforge:{key}"), label, parts, group(format!("{slot}:reforge")), |m, bc| {
                         let next = m.modify_item(item, |s| s.reforge = Some(key.to_string()));
                         Self::replace(l, m, bc, item, copy, next, ReplacePost::None)
                     });
@@ -844,11 +879,12 @@ impl<'a> B<'a> {
                     "{} {} in {name}{}",
                     title_lower(up.quality),
                     title_lower(up.gem),
-                    if up.unlock { " (unlock slot)" } else { "" }
+                    if up.unlock { format!(" (unlock {})", up.slot_name) } else { String::new() }
                 );
                 let gname = format!("{slot}:gem:{}", up.slot_key);
                 let (gem, quality, slot_key, unlocked) = (up.gem, up.quality, up.slot_key.clone(), up.unlocked_before);
-                self.push_item(dual, label, up.parts, group(gname), |m, bc| {
+                let key = format!("{item_key}/gem:{slot_key}:{gem}:{quality}");
+                self.push_item(dual, key, label, up.parts, group(gname), |m, bc| {
                     let next = m.modify_item(item, |s| {
                         s.gems.slots.insert(slot_key.clone(), Gem { gem: gem.to_string(), quality: quality.to_string() });
                         if !unlocked {
@@ -864,7 +900,7 @@ impl<'a> B<'a> {
                 if let Some(en) = self.cheapest_enrichment() {
                     let kind = en.kind;
                     let label = format!("{} Enrichment on {name} (+1 tuning point)", enrichment_name(kind));
-                    self.push_item(dual, label, vec![Part::owned(en.id.to_string())], group(format!("{slot}:enrich")), |m, bc| {
+                    self.push_item(dual, format!("{item_key}/enrich"), label, vec![Part::owned(en.id.to_string())], group(format!("{slot}:enrich")), |m, bc| {
                         let next = m.modify_item(item, |s| s.enrichment = Some(kind.to_string()));
                         Self::replace(l, m, bc, item, copy, next, ReplacePost::None)
                     });
@@ -888,8 +924,10 @@ impl<'a> B<'a> {
             return;
         }
         let cls = ctx.cls;
+        let mut seen: FxHashMap<String, usize> = FxHashMap::default();
         for &spare in l.spare_blades.iter() {
             let sst: ItemState = self.model.item(spare).clone();
+            let nth = *seen.entry(sst.id.clone()).and_modify(|n| *n += 1).or_insert(1);
             if !sst.category.as_deref().is_some_and(|c| class_weapon_categories(cls).contains(&c)) {
                 continue;
             }
@@ -919,7 +957,8 @@ impl<'a> B<'a> {
                 let parts = if parts.is_empty() { vec![Part::Coins(1.0)] } else { parts };
                 let extra = Extra { group: Some(format!("spare:{}", if dragon { "dragon" } else { "main" })), repick: Some(true), ..Default::default() };
                 let weapon = l.weapon;
-                self.push(label, &parts, extra, |m, _| {
+                let key = format!("spare/{}/{}/{nth}", if dragon { "dragon" } else { "main" }, sst.id);
+                self.push(key, label, &parts, extra, |m, _| {
                     let item = m.intern_item(item_state);
                     Edit::Spare { spare, item, dragon, weapon }
                 });
@@ -1176,6 +1215,7 @@ impl<'a> B<'a> {
             None
         };
         self.ups.push(Candidate {
+            key: t.key.clone(),
             label: t.label.clone(),
             cost: t.cost,
             source: t.source.clone(),
@@ -1225,14 +1265,15 @@ impl<'a> B<'a> {
             parts.extend(reforge_cost(r, &base.id, base.category.as_deref()));
         }
         let display = clean_name(info.name.as_deref().unwrap_or(id));
+        let item_name = buy_name(id, resource);
         let mut first = match (free_up, free) {
             (Some((from, fp)), _) => {
                 let from_name = clean_name(self.resource.get(from).and_then(|i| i.name.as_deref()).unwrap_or(from));
                 let note = free_item(from).unwrap_or("");
                 format!("Claim {from_name} ({note}) and upgrade it into {display} ({})", parts_text(fp))
             }
-            (None, Some(note)) => format!("Claim {display} ({note})"),
-            (None, None) => format!("Buy {display}"),
+            (None, Some(note)) => format!("Claim {item_name} ({note})"),
+            (None, None) => format!("Buy {item_name}"),
         };
         match set {
             BuySet::Dragon => first.push_str(" (dragon set)"),
@@ -1359,7 +1400,24 @@ impl<'a> B<'a> {
         base.recomb = extra.recomb;
         base.enrichment = extra.enrichment.map(|s| s.to_string());
         let item = self.model.intern_item(base);
-        Some(BuyTemplate { label: Arc::from(labels.join(" + ") + &npc_note(&parts, self.prices, self.resource)), cost, source: Arc::from(source), item, group: group.map(Arc::from), repick: bc.is_weapon, armor_slot, armor_id: armor_id.map(Arc::from) })
+        let key = format!(
+            "buy/{}/{id}/{}/{}/{}/{}/{}",
+            match set {
+                BuySet::Main => "main",
+                BuySet::Dragon => "dragon",
+                BuySet::Wither => "wither",
+            },
+            reforge.map_or("-", |r| r.key),
+            if extra.recomb { "recomb" } else { "-" },
+            if extra.gems { "gems" } else { "-" },
+            match extra.copy {
+                CopyKind::None => "-",
+                CopyKind::Cheap => "cheap",
+                CopyKind::All => "all",
+            },
+            if extra.enrichment.is_some() { "enrich" } else { "-" }
+        );
+        Some(BuyTemplate { key: Arc::from(key), label: Arc::from(labels.join(" + ") + &npc_note(&parts, self.prices, self.resource)), cost, source: Arc::from(source), item, group: group.map(Arc::from), repick: bc.is_weapon, armor_slot, armor_id: armor_id.map(Arc::from) })
     }
 
     /// JS `bestReforge(loadout, ctx, item)`: best reforge for a fresh item of this category / rarity, tested in the
@@ -1426,9 +1484,9 @@ impl<'a> B<'a> {
             if self.boots_speed(Some(boots)) <= clear_speed {
                 continue;
             }
-            let label = format!("Buy {} (clear boots for speed)", clean_name(info.name.as_deref().unwrap_or(id)));
+            let label = format!("Buy {} (clear boots for speed)", buy_name(id, resource));
             let part = Part::owned(buy_price_id(id, resource, ctx.cata_level).into_owned());
-            self.push(label, &[part], group("buy:clearBoots".to_string()), |_, _| Edit::ClearBoots(boots));
+            self.push(format!("buy/clearBoots/{id}"), label, &[part], group("buy:clearBoots".to_string()), |_, _| Edit::ClearBoots(boots));
         }
     }
 
@@ -1453,7 +1511,7 @@ impl<'a> B<'a> {
             let qty = cum[SHARD_MAX_LEVEL as usize - 1] - if current != 0.0 { cum.get((current as usize).wrapping_sub(1)).copied().unwrap_or(f64::NAN) } else { 0.0 };
             let label = format!("{} Shard → level {} ({} shards)", shard.name, SHARD_MAX_LEVEL, jsfmt::js_string(qty));
             let id = shard.id;
-            self.push(label, &[Part::owned_qty(format!("SHARD_{id}"), qty)], Extra::default(), |_, _| Edit::Shards(l.shards.with(id, SHARD_MAX_LEVEL)));
+            self.push(format!("shard/{id}"), label, &[Part::owned_qty(format!("SHARD_{id}"), qty)], Extra::default(), |_, _| Edit::Shards(l.shards.with(id, SHARD_MAX_LEVEL)));
         }
     }
 
@@ -1478,7 +1536,7 @@ impl<'a> B<'a> {
         if has_gd && bank < GOLDEN_DRAGON_BANK_CAP {
             let next = dps_core::jsmath::min(GOLDEN_DRAGON_BANK_CAP, bank + BANK_STEP);
             let extra = Extra { bank: true, ..Default::default() };
-            self.push(BANK_LABEL.to_string(), &[Part::Coins(BANK_STEP)], extra, |m, _| Edit::Bank(m.bank_id(next)));
+            self.push("bank".to_string(), BANK_LABEL.to_string(), &[Part::Coins(BANK_STEP)], extra, |m, _| Edit::Bank(m.bank_id(next)));
         }
     }
 
@@ -1491,7 +1549,7 @@ impl<'a> B<'a> {
             }
             let stone_name = clean_name(self.resource.get(stone).and_then(|i| i.name.as_deref()).unwrap_or(stone));
             let label = format!("Learn {} power ({} {})", title_case(power), jsfmt::js_string(POWER_STONES_TO_LEARN), stone_name);
-            self.push(label, &[Part::qty(stone, POWER_STONES_TO_LEARN)], group("power".to_string()), |_, _| Edit::LearnPower(pi as u8));
+            self.push(format!("power/{power}"), label, &[Part::qty(stone, POWER_STONES_TO_LEARN)], group("power".to_string()), |_, _| Edit::LearnPower(pi as u8));
         }
     }
 
@@ -1500,12 +1558,12 @@ impl<'a> B<'a> {
         let ctx = self.ctx;
         // The dragon weapon may be a byte-identical copy of the main one (a different object in the JS).
         let dragon = l.dragon_item(GearSlot::Weapon);
-        let targets: Vec<(Option<ItemId>, bool)> = if ctx.mode == Mode::Rcm && ctx.cls == dps_core::Class::Mage {
-            vec![(l.weapon, false)]
+        let targets: Vec<(Option<ItemId>, bool, &str)> = if ctx.mode == Mode::Rcm && ctx.cls == dps_core::Class::Mage {
+            vec![(l.weapon, false, "main")]
         } else {
-            vec![(l.weapon, false), (dragon, dragon.is_some() && dragon == l.weapon)]
+            vec![(l.weapon, false, "main"), (dragon, dragon.is_some() && dragon == l.weapon, "dragon")]
         };
-        for (blade, copy) in targets.into_iter().filter_map(|(b, c)| b.map(|b| (b, c))) {
+        for (blade, copy, set) in targets.into_iter().filter_map(|(b, c, s)| b.map(|b| (b, c, s))) {
             let st: ItemState = self.model.item(blade).clone();
             if !WITHER_IMPACT_WEAPONS.contains(&st.id.as_str()) || self.model.flags(blade).has_wi {
                 continue;
@@ -1520,7 +1578,7 @@ impl<'a> B<'a> {
                 if ctx.mode == Mode::Rcm { "" } else { " (Shadow Assassin Cloak ability)" }
             );
             let parts: Vec<Part> = missing.iter().map(|&x| Part::id(x)).collect();
-            self.push(label, &parts, group(format!("scrolls:{}", st.id)), |m, bc| {
+            self.push(format!("scrolls/{set}/{}", st.id), label, &parts, group(format!("scrolls:{}", st.id)), |m, bc| {
                 let done = m.modify_item(blade, |s| {
                     for x in WITHER_SCROLLS {
                         if !s.scrolls.iter().any(|y| y == x) {
@@ -1589,6 +1647,7 @@ impl<'a> B<'a> {
             let pid = self.model.pet_id(&pet);
             variants.push(PetVariant {
                 id: pid,
+                key: format!("pet/{kind}/{tier}/-"),
                 label: format!("Buy {pet_name} Pet ({}, level {level})", title_lower(tier)),
                 parts: vec![Part::owned(format!("PET_{kind}_{tier}_MAX"))],
             });
@@ -1602,6 +1661,7 @@ impl<'a> B<'a> {
                 let hid = self.model.pet_id(&held);
                 variants.push(PetVariant {
                     id: hid,
+                    key: format!("pet/{kind}/{tier}/{}", item.id),
                     label: format!("Buy {pet_name} Pet ({}, level {level}) + {}", title_lower(tier), item.name),
                     parts: vec![Part::owned(format!("PET_{kind}_{tier}_MAX")), Part::id(item.id)],
                 });
@@ -1613,6 +1673,7 @@ impl<'a> B<'a> {
                 let bid = self.model.pet_id(&bp);
                 variants.push(PetVariant {
                     id: bid,
+                    key: format!("pet/{kind}/{below}/{TIER_BOOST_ID}"),
                     label: format!("Buy {pet_name} Pet ({}, level {level}) + Tier Boost", title_lower(below)),
                     parts: vec![Part::owned(format!("PET_{kind}_{below}_MAX")), Part::id(TIER_BOOST_ID)],
                 });
@@ -1642,7 +1703,7 @@ impl<'a> B<'a> {
             }
             for v in &t.variants {
                 let pid = v.id;
-                self.push(v.label.clone(), &v.parts, group("pet".to_string()), |_, _| Edit::BuyPet(pid));
+                self.push(v.key.clone(), v.label.clone(), &v.parts, group("pet".to_string()), |_, _| Edit::BuyPet(pid));
             }
         }
         self.g.pet_buys = Some(buys);
@@ -1659,6 +1720,7 @@ impl<'a> B<'a> {
         for active_id in actives {
             let active: Pet = self.model.pet(active_id).clone();
             let before = self.pet_gain_stats(&active);
+            let active_key = format!("{}/{}/{}", active.kind, active.tier, active.held_item.as_deref().unwrap_or("-"));
             for item in PET_ITEMS {
                 if active.held_item.as_deref() == Some(item.id) {
                     continue;
@@ -1669,7 +1731,7 @@ impl<'a> B<'a> {
                 }
                 let label = format!("{} on {} Pet", item.name, title_lower(&active.kind));
                 let to = self.model.pet_id(&swapped);
-                self.push(label, &[Part::id(item.id)], group(format!("petitem:{}", active.kind)), |_, _| Edit::SwapPet { from: active_id, to });
+                self.push(format!("petitem/{active_key}/{}", item.id), label, &[Part::id(item.id)], group(format!("petitem:{}", active.kind)), |_, _| Edit::SwapPet { from: active_id, to });
             }
             // A Tier Boost pet loses its rarity when the Tier Boost comes off, so a new pet item can come with a Kat
             // upgrade to that rarity.
@@ -1685,7 +1747,7 @@ impl<'a> B<'a> {
                     parts.push(Part::id(item.id));
                     let np = Pet { kind: active.kind.clone(), tier: kat.to.to_string(), held_item: Some(item.id.to_string()) };
                     let to = self.model.pet_id(&np);
-                    self.push(label, &parts, group(format!("petitem:{}", active.kind)), |_, _| Edit::SwapPet { from: active_id, to });
+                    self.push(format!("kat/{active_key}/{}", item.id), label, &parts, group(format!("petitem:{}", active.kind)), |_, _| Edit::SwapPet { from: active_id, to });
                 }
             }
         }
@@ -1721,7 +1783,7 @@ impl<'a> B<'a> {
                 );
                 let key = perk.key;
                 let lv = level;
-                self.push(label, &[Part::owned_qty(format!("ESSENCE_{}", perk.essence), qty)], group(format!("perk:{key}")), |_, _| {
+                self.push(format!("perk/{key}/{}", jsfmt::js_string(lv)), label, &[Part::owned_qty(format!("ESSENCE_{}", perk.essence), qty)], group(format!("perk:{key}")), |_, _| {
                     Edit::Perks(l.perks.with(key, lv))
                 });
                 level += 1.0;
@@ -1755,7 +1817,7 @@ impl<'a> B<'a> {
                 group: entry.group.filter(|g| !g.is_empty()).map(|g| format!("extra:{g}")),
                 ..Default::default()
             };
-            self.push(label, &parts, extra, |_, _| Edit::Extra(i as u8));
+            self.push(format!("extra/{}", entry.key), label, &parts, extra, |_, _| Edit::Extra(i as u8));
         }
     }
 }
