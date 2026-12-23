@@ -162,6 +162,35 @@ test('shard echoes: Molthorn and Tiamat stack on Jormung', () => {
   assert.equal(shardStats({ shards: { SKELETOR: 10 } }, { ...ctx, cls: 'bers' }).global.additiveDamage, undefined);
 });
 
+test('Duplico counts against withers and dragons, Bluebird against dragons only, and Caiman boosts both', () => {
+  const ctx = makeContext({ cls: 'arch', cataLevel: 50, resource });
+  const duplico = shardStats({ shards: { DUPLICO: 10 } }, ctx);
+  close(duplico.global.additiveDamage, 30);
+  const bluebird = shardStats({ shards: { BLUEBIRD: 10 } }, ctx);
+  close(bluebird.dragon.additiveDamage, 30);
+  assert.equal(bluebird.global.additiveDamage, undefined);
+  assert.equal(bluebird.wither.additiveDamage, undefined);
+  const echoed = shardStats({ shards: { DUPLICO: 10, BLUEBIRD: 10, CAIMAN: 10, TIAMAT: 10 } }, ctx);
+  close(echoed.global.additiveDamage, 39);
+  close(echoed.dragon.additiveDamage, 39);
+});
+
+test('Taurus raises intelligence, Molthorn boosts it, and it only helps Mage', () => {
+  const mage = makeContext({ cls: 'mage', cataLevel: 50, resource });
+  close(shardStats({ shards: { TAURUS: 10 } }, mage).global.additiveIntelligence, 0.01);
+  close(shardStats({ shards: { TAURUS: 10, MOLTHORN: 10 } }, mage).global.additiveIntelligence, 0.015);
+  const gain = (cls, id) => {
+    const ctx = makeContext({ cls, cataLevel: 50, resource });
+    const w = weightsFor(cls);
+    const l = buildLoadout(profile(items([{ id: cls === 'mage' ? 'HYPERION' : 'TERMINATOR' }])), ctx, w);
+    const total = (x) => { const r = evaluate(x, ctx, w); return r.wither + r.dragon; };
+    return total({ ...l, shards: { [id]: 10 } }) - total(l);
+  };
+  assert.ok(gain('mage', 'TAURUS') > 0);
+  assert.equal(gain('arch', 'TAURUS'), 0);
+  assert.ok(gain('arch', 'DUPLICO') > gain('arch', 'BLUEBIRD'));
+});
+
 test('Ragnarock grants 1.5x its strength, and Chimera copies the active pet', () => {
   const ctx = makeContext({ cls: 'arch', cataLevel: 50, resource });
   const w = weightsFor('arch');
