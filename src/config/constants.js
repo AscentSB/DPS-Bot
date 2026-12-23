@@ -11,8 +11,10 @@ export const CLASSES = {
 // recordings add exactly the base for every player, whatever their class level (alldata combat-solo-class).
 // Source for the values: https://hypixelskyblock.minecraft.wiki/w/Classes
 export const SOLO_CLASS_MULTIPLIER = 2;
-// Archer: +0.8% arrow damage per Archer level, a multiplicative buff (x1.8 at level 50 when solo).
-export const ARCHER_ARROW_DAMAGE_PER_LEVEL = 0.8;
+// Archer: arrows deal 150% damage, +50% as the only Archer, +1.6% per Archer level, a multiplicative buff (x2.8 at
+// level 50 when solo). Source: SkyBlock 0.19.4 patch notes (hypixel.net).
+export const ARCHER_ARROW_DAMAGE_BASE = 50;
+export const ARCHER_ARROW_DAMAGE_PER_LEVEL = 1.6;
 // Berserker: +0.75% damage per Berserk level on top of a 40% base, counted as additive damage
 // (2 x 40 + 37.5 = 117.5 at level 50 when solo).
 export const BERSERK_DAMAGE_BASE = 40;

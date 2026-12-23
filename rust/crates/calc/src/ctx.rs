@@ -510,7 +510,7 @@ fn derive(ctx: &Ctx) -> CtxDerived {
         maxed_collections: maxed,
         class_additive_damage: warrior + berserk,
         archer_multiplier: if ctx.cls == Class::Arch {
-            1.0 + (SOLO_CLASS_MULTIPLIER * ARCHER_ARROW_DAMAGE_PER_LEVEL * ctx.archer_level) / 100.0
+            1.0 + (SOLO_CLASS_MULTIPLIER * ARCHER_ARROW_DAMAGE_BASE + ARCHER_ARROW_DAMAGE_PER_LEVEL * ctx.archer_level) / 100.0
         } else {
             1.0
         },
