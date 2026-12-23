@@ -638,6 +638,43 @@ fn shard_echoes() {
     assert_eq!(shard_global(&w, &[("SKELETOR", 10.0)], Class::Bers).get(Stat::AdditiveDamage), None);
 }
 
+#[test]
+fn arcane_airborne_and_torment_shards() {
+    let stats = |shards: &[(&str, f64)], cls: Class| *Levels::new(LevelKind::Shards, shards.iter().map(|&(k, v)| (k.to_string(), v)).collect()).shard_stats(cls);
+    // Duplico (Arcane) counts against both bosses, Bluebird (Airborne) against dragons only.
+    close(stats(&[("DUPLICO", 10.0)], Class::Arch).global.get0(Stat::AdditiveDamage), 30.0);
+    let bluebird = stats(&[("BLUEBIRD", 10.0)], Class::Arch);
+    close(bluebird.dragon.get0(Stat::AdditiveDamage), 30.0);
+    assert_eq!(bluebird.global.get(Stat::AdditiveDamage), None);
+    assert_eq!(bluebird.wither.get(Stat::AdditiveDamage), None);
+    // No M7 boss is Undead: Zombie Soldier gives nothing.
+    let zombie = stats(&[("ZOMBIE_SOLDIER", 10.0)], Class::Arch);
+    for l in [&zombie.global, &zombie.wither, &zombie.dragon] {
+        assert_eq!(l.get(Stat::AdditiveDamage), None);
+    }
+    let echoed = stats(&[("DUPLICO", 10.0), ("BLUEBIRD", 10.0), ("CAIMAN", 10.0), ("TIAMAT", 10.0)], Class::Arch);
+    close(echoed.global.get0(Stat::AdditiveDamage), 39.0);
+    close(echoed.dragon.get0(Stat::AdditiveDamage), 39.0);
+    // Taurus: percent intelligence, boosted by Molthorn.
+    close(stats(&[("TAURUS", 10.0)], Class::Mage).global.get0(Stat::AdditiveIntelligence), 0.01);
+    close(stats(&[("TAURUS", 10.0), ("MOLTHORN", 10.0)], Class::Mage).global.get0(Stat::AdditiveIntelligence), 0.015);
+}
+
+#[test]
+fn intelligence_elemental_shards() {
+    const ALL: [&str; 5] = ["MIST", "TIDE", "CASCADE", "CRYO", "BLIZZARD"];
+    let intelligence = |ids: &[&str]| {
+        let shards = ids.iter().map(|&k| (k.to_string(), 10.0)).collect();
+        Levels::new(LevelKind::Shards, shards).shard_stats(Class::Mage).global.get0(Stat::Intelligence)
+    };
+    for id in ALL {
+        close(intelligence(&[id]), 10.0);
+    }
+    close(intelligence(&ALL), 50.0);
+    // Starborn boosts every elemental shard.
+    close(intelligence(&["MIST", "TIDE", "CASCADE", "CRYO", "BLIZZARD", "STARBORN"]), 60.0);
+}
+
 fn mk_alloc(cls: Class, split: &[(Stat, f64)], speed_cap_bonus: f64, points: f64, speed: f64, attack_speed: f64, as_mult: f64) -> TuningAllocation {
     let res = res();
     let mut ctx = mk_ctx(cls, 50.0, &res, |_| {});

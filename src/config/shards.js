@@ -8,23 +8,33 @@
 //   classes  only count for these classes (optional)
 
 export const SHARDS = {
-  // Elemental: +1 strength per level each. Bolt is newer than the M7 archer sheet.
+  // Elemental: +1 strength or intelligence per level each. Bolt is newer than the M7 archer sheet.
   FLASH: { name: 'Flash', attribute: 'light_elemental', rarity: 'COMMON', family: 'elemental', perLevel: { strength: 1 } },
   QUAKE: { name: 'Quake', attribute: 'stone_elemental', rarity: 'UNCOMMON', family: 'elemental', perLevel: { strength: 1 } },
   BOLT: { name: 'Bolt', attribute: 'lightning_elemental', rarity: 'RARE', family: 'elemental', perLevel: { strength: 1 } },
   AERO: { name: 'Aero', attribute: 'wind_elemental', rarity: 'EPIC', family: 'elemental', perLevel: { strength: 1 } },
   TEMPEST: { name: 'Tempest', attribute: 'storm_elemental', rarity: 'LEGENDARY', family: 'elemental', perLevel: { strength: 1 } },
+  MIST: { name: 'Mist', attribute: 'fog_elemental', rarity: 'COMMON', family: 'elemental', perLevel: { intelligence: 1 } },
+  TIDE: { name: 'Tide', attribute: 'water_elemental', rarity: 'UNCOMMON', family: 'elemental', perLevel: { intelligence: 1 } },
+  CASCADE: { name: 'Cascade', attribute: 'torrent_elemental', rarity: 'RARE', family: 'elemental', perLevel: { intelligence: 1 } },
+  CRYO: { name: 'Cryo', attribute: 'frost_elemental', rarity: 'EPIC', family: 'elemental', perLevel: { intelligence: 1 } },
+  BLIZZARD: { name: 'Blizzard', attribute: 'snow_elemental', rarity: 'LEGENDARY', family: 'elemental', perLevel: { intelligence: 1 } },
   STARBORN: { name: 'Starborn', attribute: 'echo_of_elemental', rarity: 'LEGENDARY', echo: 'elemental', perLevel: { echo: 0.02 } },
 
-  // Unlimited Power / Energy: +0.1% strength / crit damage per level.
+  // Unlimited Power / Energy / Torment: +0.1% strength / crit damage / intelligence per level. Torment was called
+  // Maximal Torment before 0.24.5 and the profile keeps the old key.
   JORMUNG: { name: 'Jormung', attribute: 'unlimited_power', rarity: 'LEGENDARY', family: 'unlimited', perLevel: { additiveStrength: 0.001 } },
   ETHERDRAKE: { name: 'Etherdrake', attribute: 'unlimited_energy', rarity: 'LEGENDARY', family: 'unlimited', perLevel: { additiveCritDamage: 0.001 } },
+  TAURUS: { name: 'Taurus', attribute: 'maximal_torment', rarity: 'LEGENDARY', family: 'unlimited', perLevel: { additiveIntelligence: 0.001 } },
   MOLTHORN: { name: 'Molthorn', attribute: 'almighty', rarity: 'LEGENDARY', echo: 'unlimited', perLevel: { echo: 0.05 } },
 
-  // Rulers: +3% damage per level against one mob type. Dragons are Ender, withers are Undead.
+  // Rulers: +3% damage per level against one mob type (the symbols by the boss names in M7): withers are Wither and
+  // Arcane, dragons Ender, Arcane and Airborne. Wither has no ruler, and nothing here is Undead (no Zombie Soldier).
   BRUISER: { name: 'Zealot Bruiser', attribute: 'ender', rarity: 'UNCOMMON', family: 'ruler', target: 'dragon', perLevel: { additiveDamage: 3 } },
-  ZOMBIE_SOLDIER: { name: 'Zombie Soldier', attribute: 'undead', rarity: 'UNCOMMON', family: 'ruler', target: 'wither', perLevel: { additiveDamage: 3 } },
   CAIMAN: { name: 'Caiman', attribute: 'echo_of_ruler', rarity: 'EPIC', echo: 'ruler', perLevel: { echo: 0.02 } },
+  // Every M7 boss is Arcane (withers and dragons), so Duplico counts against both. Dragons are Airborne too.
+  DUPLICO: { name: 'Duplico', attribute: 'arcane_ruler', rarity: 'UNCOMMON', family: 'ruler', perLevel: { additiveDamage: 3 } },
+  BLUEBIRD: { name: 'Bluebird', attribute: 'airborne_ruler', rarity: 'UNCOMMON', family: 'ruler', target: 'dragon', perLevel: { additiveDamage: 3 } },
 
   // Tuning Box: +1 tuning point per level.
   HIDEONBOX: { name: 'Hideonbox', attribute: 'tuning_box', rarity: 'LEGENDARY', family: 'box', perLevel: { tuningPoints: 1 } },
