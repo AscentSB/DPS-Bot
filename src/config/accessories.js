@@ -45,14 +45,14 @@ export const POWERS = {
   ominous: { stats: { strength: 3.6, intelligence: 6.1, critChance: 1.45, critDamage: 3.6, speed: 0.95, attackSpeed: 0.9 } },
   prepared: { stats: { strength: 1.95, critChance: 0.4, critDamage: 0.95 } },
   // Stone powers.
-  forceful: stone({ strength: 75, critDamage: 20 }),
+  forceful: stone({ strength: 75, critDamage: 20 }, { ferocity: 4 }),
   bloody: stone({ strength: 45, critDamage: 45, intelligence: 10 }, { attackSpeed: 10 }),
   bubba: stone({ strength: 20, critChance: 10, critDamage: 45, attackSpeed: 25 }),
-  shaded: stone({ strength: 20, critDamage: 75, speed: 5 }, { attackSpeed: 3 }),
+  shaded: stone({ strength: 20, critDamage: 75, speed: 5 }, { attackSpeed: 3, ferocity: 3 }),
   sanguisuge: stone({ strength: 60, critDamage: 20, critChance: 10 }, { intelligence: 100 }),
-  bizarre: stone({ intelligence: 120 }),
+  bizarre: stone({ intelligence: 120, strength: -10, critDamage: -10 }, { abilityDamage: 5 }),
   adept: stone({ intelligence: 10 }),
-  sighted: stone({ intelligence: 100 }),
+  sighted: stone({ intelligence: 100 }, { abilityDamage: 3 }),
   crumbly: stone({ intelligence: 15, critChance: 5, attackSpeed: 10 }, { speed: 25 }),
   itchy: stone({ strength: 10, critDamage: 40, attackSpeed: 30 }, { strength: 15, critDamage: 15 }),
   frozen: stone({}, { strength: 25, critDamage: 25 }),
@@ -62,7 +62,7 @@ export const POWERS = {
   hurtful: stone({ strength: 20, critDamage: 80 }, { attackSpeed: 15 }),
   strong: stone({ strength: 50, critDamage: 50 }, { strength: 25, critDamage: 25 }),
   mythical: stone({ strength: 17, critChance: 17, critDamage: 17, intelligence: 17, speed: 8 }, { strength: 40 }),
-  scorching: stone({ strength: 35, critDamage: 40, attackSpeed: 25 }),
+  scorching: stone({ strength: 35, critDamage: 40, attackSpeed: 25 }, { ferocity: 7 }),
   pleasant: stone({}),
   sweet: stone({ speed: 10 }, { speed: 5 }),
   healthy: stone({}),
@@ -131,7 +131,8 @@ export const ENRICHMENTS = {
   attack_speed: { id: 'TALISMAN_ENRICHMENT_ATTACK_SPEED' },
 };
 export const ENRICHMENT_TUNING_POINTS = 1;
-export const ENRICHABLE_RARITIES = ['LEGENDARY', 'MYTHIC', 'DIVINE', 'SPECIAL', 'VERY_SPECIAL'];
+// Special and Very Special accessories cannot be enriched, and ones enriched earlier give no point.
+export const ENRICHABLE_RARITIES = ['LEGENDARY', 'MYTHIC', 'DIVINE'];
 // Tuning stats that raise damage for each class (leftover points are split between these).
 export const CLASS_TUNING_STATS = {
   arch: ['strength', 'critDamage', 'critChance'],

@@ -18,6 +18,7 @@ export const SLAYER_BONUSES = {
   spider: { 1: { critDamage: 1 }, 2: { critDamage: 1 }, 3: { critDamage: 1 }, 4: { critDamage: 1 }, 5: { critDamage: 2 }, 6: { critDamage: 2 }, 7: { critChance: 1 }, 8: { critDamage: 3 }, 9: { critDamage: 3 } },
   wolf: { 5: { critDamage: 1 }, 7: { critDamage: 2 } },
   enderman: { 2: { intelligence: 1 }, 4: { intelligence: 2 }, 6: { intelligence: 3 }, 8: { intelligence: 4 } },
+  blaze: { 2: { strength: 1 }, 6: { strength: 2 } },
 };
 export const SLAYER_MAX_LEVEL = 9;
 

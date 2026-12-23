@@ -75,6 +75,7 @@ pub static SLAYER_BONUSES: &[SlayerBonus] = &[
             (8.0, &[(Stat::Intelligence, 4.0)]),
         ],
     },
+    SlayerBonus { boss: "blaze", rewards: &[(2.0, &[(Stat::Strength, 1.0)]), (6.0, &[(Stat::Strength, 2.0)])] },
 ];
 
 pub const SLAYER_MAX_LEVEL: f64 = 9.0;

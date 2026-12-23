@@ -11,7 +11,7 @@ import { ENCHANTS } from '../config/enchants.js';
 import { GEMSTONES } from '../config/gemstones.js';
 import {
   AP_BY_RARITY, DUNGEON_AP_MULTIPLIER, DOUBLE_AP_ITEMS, POWERS, DEFAULT_POWER, AP_PER_TUNING_POINT,
-  TUNING_PER_POINT, DEFAULT_TUNING_SPLIT, ENRICHMENT_TUNING_POINTS, NO_RECOMB, HATCESSORY, tuningStats,
+  TUNING_PER_POINT, DEFAULT_TUNING_SPLIT, ENRICHMENT_TUNING_POINTS, ENRICHABLE_RARITIES, NO_RECOMB, HATCESSORY, tuningStats,
 } from '../config/accessories.js';
 import { SHARDS } from '../config/shards.js';
 import { EXTRA_UPGRADES } from '../config/upgrades.js';
@@ -559,7 +559,7 @@ export function tuningAllocation(points, speed, ctx, attackSpeed = ATTACK_SPEED_
 }
 
 // Accessory bag: own stats, Accessory Power, power stats, and how many tuning points it gives (Accessory Power
-// plus one per enriched accessory). One accessory's stats: dungeon accessories get x (1 + cata boost) on every stat except
+// plus one per enriched accessory; Special ones give none). One accessory's stats: dungeon accessories get x (1 + cata boost) on every stat except
 // crit chance and attack speed (no stars or medallion on accessories).
 export function accessoryItemStats(item, ctx) {
   return memo(accStore, item, itemKey(ctx), () => computeAccessoryStats(item, ctx));
@@ -586,7 +586,7 @@ function computeBagStats(loadout, ctx, extraTuningPoints) {
   let enriched = 0;
   for (const item of counted) {
     ap += accessoryPower(item, ctx.resource);
-    if (item.enrichment) enriched++;
+    if (item.enrichment && ENRICHABLE_RARITIES.includes(itemRarity(item))) enriched++;
     addLoose(stats, accessoryItemStats(item, ctx));
   }
   const power = POWERS[loadout.power ?? ctx.power] ?? POWERS[DEFAULT_POWER[ctx.cls]];

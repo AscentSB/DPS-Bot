@@ -5,7 +5,7 @@ import nbt from 'prismarine-nbt';
 import { decodeItems, toItemState } from '../src/lib/nbt.js';
 import { readMember } from '../src/api/hypixel.js';
 import { makeContext, buildLoadout, planUpgrades, weightsFor, availableUpgrades, newItem, enchantParts, profileUpgrades } from '../src/calc/upgrades.js';
-import { evaluate, itemContribution, shardStats, totalAccessoryPower, accessoryStats, saCloakMultiplier } from '../src/calc/stats.js';
+import { evaluate, flatStrength, itemContribution, shardStats, totalAccessoryPower, accessoryStats, saCloakMultiplier } from '../src/calc/stats.js';
 
 const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} != ${b}`);
 
@@ -1267,6 +1267,45 @@ test('enrichments add no stat to dungeon or other accessories (0.27.3)', async (
   assert.deepEqual(accessoryItemStats({ ...skull, enrichment: 'critical_damage' }, ctx), accessoryItemStats(skull, ctx));
   const relic = newItem('WITHER_RELIC', resource);
   assert.deepEqual(accessoryItemStats({ ...relic, enrichment: 'critical_damage' }, ctx), accessoryItemStats(relic, ctx));
+});
+
+test('Special accessories cannot be enriched: no step, and no tuning point for ones enriched earlier', async () => {
+  const { accessoryStats } = await import('../src/calc/stats.js');
+  const res = new Map([...resource, ...['SPECIAL', 'LEGENDARY'].map((tier) => [`ACC_${tier}`, { id: `ACC_${tier}`, name: `ACC_${tier}`, category: 'ACCESSORY', tier }])]);
+  const ctx = makeContext({ cls: 'arch', cataLevel: 50, resource: res });
+  const w = weightsFor('arch');
+  const points = (id, enrichment, recomb = false) => accessoryStats(buildLoadout(profile([newItem('TERMINATOR', res), { ...newItem(id, res), enrichment, recomb }]), ctx, w), ctx).tuningPoints;
+  assert.equal(points('ACC_SPECIAL', 'strength') - points('ACC_SPECIAL', null), 0);
+  assert.equal(points('ACC_SPECIAL', 'strength', true) - points('ACC_SPECIAL', null, true), 0);
+  assert.equal(points('ACC_LEGENDARY', 'strength') - points('ACC_LEGENDARY', null), 1);
+  const l = buildLoadout(profile(['TERMINATOR', 'ACC_SPECIAL', 'ACC_LEGENDARY'].map((id) => newItem(id, res))), ctx, w);
+  const labels = availableUpgrades(l, ctx, { get: () => ({ price: 1e6, source: 'AH' }) }).map((u) => u.label).filter((x) => /Enrichment on/.test(x));
+  assert.deepEqual(labels, ['Accessory Enrichment on ACC_LEGENDARY (+1 tuning point)']);
+});
+
+test('powers give their flat bonus: Ability Damage on Bizarre and Sighted, Ferocity on Forceful, Shaded and Scorching', async () => {
+  const { accessoryStats } = await import('../src/calc/stats.js');
+  const ctx = makeContext({ cls: 'mage', cataLevel: 50, resource });
+  const w = weightsFor('mage');
+  const l = buildLoadout(profile(['HYPERION', 'WITHER_RELIC'].map((id) => newItem(id, resource))), ctx, w);
+  const stats = (power) => accessoryStats({ ...l, power }, ctx).stats;
+  close(stats('bizarre').abilityDamage, 5);
+  close(stats('sighted').abilityDamage, 3);
+  close(stats('forceful').ferocity, 4);
+  close(stats('shaded').ferocity, 3);
+  close(stats('scorching').ferocity, 7);
+  // Bizarre takes strength and crit damage away: -23.14 each at 250 Accessory Power, for 416.54 intelligence.
+  close(stats('bizarre').strength / stats('bizarre').intelligence, -23.14 / 416.54, 1e-3);
+  close(stats('bizarre').critDamage, stats('bizarre').strength);
+});
+
+test('Blaze Slayer gives +1 strength at level 2 and +2 at level 6', () => {
+  const strength = (blaze) => {
+    const ctx = makeContext({ cls: 'arch', cataLevel: 50, skills: {}, slayers: { blaze }, profileStats: {}, resource });
+    const w = weightsFor('arch');
+    return flatStrength(buildLoadout(profile([newItem('TERMINATOR', resource)]), ctx, w), ctx, w).wither;
+  };
+  assert.deepEqual([1, 2, 5, 6, 9].map((n) => strength(n) - strength(0)), [0, 1, 1, 3, 3]);
 });
 
 test('an accessory buy can come bundled with its recombobulator and enrichment as one step', () => {

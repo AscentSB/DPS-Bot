@@ -815,6 +815,40 @@ fn berserker_skeletor_boosts_arrows_and_barbarian_duke_x_ferocity() {
 }
 
 #[test]
+fn special_accessories_give_no_enrichment_point() {
+    let res = with_items(
+        &base_resource(),
+        vec![
+            json!({"id":"ACC_SPECIAL","name":"Special","category":"ACCESSORY","tier":"SPECIAL"}),
+            json!({"id":"ACC_LEGENDARY","name":"Legendary","category":"ACCESSORY","tier":"LEGENDARY"}),
+        ],
+    );
+    let points = |id: &str, enrichment: Option<&str>, recomb: bool| {
+        let mut w = World::new(mk_ctx(Class::Arch, 50.0, &res, |_| {}), weights(Class::Arch));
+        let acc = with(new_it(&res, id), |i| {
+            i.enrichment = enrichment.map(String::from);
+            i.recomb = recomb;
+        });
+        let l = w.build(&[new_it(&res, "TERMINATOR"), acc], &[], &[], &[]);
+        let t = w.eval(&l).tuning;
+        t.attack_speed + t.speed + t.dps
+    };
+    assert_eq!(points("ACC_SPECIAL", Some("strength"), false), points("ACC_SPECIAL", None, false));
+    assert_eq!(points("ACC_SPECIAL", Some("strength"), true), points("ACC_SPECIAL", None, true));
+    assert_eq!(points("ACC_LEGENDARY", Some("strength"), false), points("ACC_LEGENDARY", None, false) + 1.0);
+}
+
+#[test]
+fn power_bonuses() {
+    let bonus = |key: &str, stat: Stat| POWERS.iter().find(|p| p.key == key).and_then(|p| dps_core::stat::get(p.bonus, stat));
+    assert_eq!(bonus("bizarre", Stat::AbilityDamage), Some(5.0));
+    assert_eq!(bonus("sighted", Stat::AbilityDamage), Some(3.0));
+    assert_eq!(bonus("forceful", Stat::Ferocity), Some(4.0));
+    assert_eq!(bonus("shaded", Stat::Ferocity), Some(3.0));
+    assert_eq!(bonus("scorching", Stat::Ferocity), Some(7.0));
+}
+
+#[test]
 fn one_boss_picked_means_one_gear_set() {
     let res = res();
     let run = |target: Option<Target>| {

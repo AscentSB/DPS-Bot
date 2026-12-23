@@ -3,9 +3,10 @@
 
 use crate::arena::*;
 use crate::ctx::Ctx;
+use crate::helpers::item_rarity_of;
 use crate::ids::*;
 use crate::loose::Loose;
-use dps_core::config::accessories::{ENRICHMENT_TUNING_POINTS, POWERS};
+use dps_core::config::accessories::{ENRICHABLE_RARITIES, ENRICHMENT_TUNING_POINTS, POWERS};
 use dps_core::config::constants::*;
 use dps_core::config::enchants::enchant;
 use dps_core::config::gemstones::gem_stat;
@@ -307,7 +308,8 @@ impl Model {
             let mut loose = Loose::new();
             for &item in &counted {
                 ap += self.items[item.index()].flags.ap;
-                if self.items[item.index()].state.enrichment.is_some() {
+                let st = &self.items[item.index()].state;
+                if st.enrichment.is_some() && ENRICHABLE_RARITIES.contains(&item_rarity_of(st)) {
                     enriched += 1.0;
                 }
                 loose.add_loose_from(self.accessory_item_stats(item, variant), 1.0);
