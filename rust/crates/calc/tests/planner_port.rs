@@ -360,8 +360,8 @@ fn class_bonuses() {
     });
     close(archer_multiplier_of(&bers), 1.0);
     close(arch.class_additive_damage(), 210.0);
-    // Berserk class bonus (2 x 40 + 37.5 = 117.5) plus Lust for Blood (1200 at Berserk 50 solo).
-    close(bers.class_additive_damage(), 210.0 + 117.5 + 1200.0);
+    // Berserk class bonus (2 x 40 + 37.5 = 117.5) plus Lust for Blood (900 at Berserk 50 solo).
+    close(bers.class_additive_damage(), 210.0 + 117.5 + 900.0);
     close(mk_ctx(Class::Mage, 50.0, &res, |i| i.combat_level = 60.0).class_additive_damage(), 210.0);
 }
 
@@ -1548,7 +1548,7 @@ fn best_pet_per_boss_and_unknown_pet() {
     // Archer: the Golden Dragon's bank perk (+250% additive at 1B) wins rich, Ender Dragon wins broke.
     assert_eq!(pick(Class::Arch, 1e9), ["GOLDEN_DRAGON", "ENDER_DRAGON"]);
     assert_eq!(pick(Class::Arch, 0.0)[0], "ENDER_DRAGON");
-    // Berserker: Lust for Blood's 1200 additive waters the bank perk down, so Ender Dragon wins even at 1B.
+    // Berserker: Lust for Blood's 900 additive waters the bank perk down, so Ender Dragon wins even at 1B.
     assert_eq!(pick(Class::Bers, 1e9)[0], "ENDER_DRAGON");
 
     // A pet the bot has no data for is ignored instead of crashing.

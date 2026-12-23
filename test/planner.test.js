@@ -546,7 +546,7 @@ test('the active pet is whichever owned pet does the most damage (no fixed Golde
   assert.equal(pick('arch', 1e9).wither.type, 'GOLDEN_DRAGON');
   assert.equal(pick('arch', 0).wither.type, 'ENDER_DRAGON');
   assert.equal(pick('arch', 1e9).dragon.type, 'ENDER_DRAGON');
-  // Berserker: Lust for Blood's 1200 additive waters the bank perk down, so Ender Dragon wins even at 1B.
+  // Berserker: Lust for Blood's 900 additive waters the bank perk down, so Ender Dragon wins even at 1B.
   assert.equal(pick('bers', 1e9).wither.type, 'ENDER_DRAGON');
 });
 
@@ -1505,8 +1505,9 @@ test('class bonuses from class level, solo: Archer x(3 + 1.6% per level), Berser
   close(archerMultiplier({ cls: 'arch', archerLevel: 0 }), 3);
   close(archerMultiplier({ cls: 'bers', archerLevel: 50 }), 1);
   close(classAdditiveDamage({ cls: 'arch', combatLevel: 60 }), 210);
-  // Berserk class bonus (2 x 40 + 37.5 = 117.5) plus Lust for Blood (1200 at Berserk 50 solo).
-  close(classAdditiveDamage({ cls: 'bers', combatLevel: 60, berserkLevel: 50 }), 210 + 117.5 + 1200);
+  // Berserk class bonus (2 x 40 + 37.5 = 117.5) plus Lust for Blood (900 at Berserk 50 solo).
+  close(classAdditiveDamage({ cls: 'bers', combatLevel: 60, berserkLevel: 50 }), 210 + 117.5 + 900);
+  close(classAdditiveDamage({ cls: 'bers', combatLevel: 60, berserkLevel: 27 }), 210 + 80 + 0.75 * 27 + 555);
   close(classAdditiveDamage({ cls: 'mage', combatLevel: 60 }), 210);
 });
 

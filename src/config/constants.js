@@ -20,9 +20,10 @@ export const ARCHER_ARROW_DAMAGE_PER_LEVEL = 1.6;
 // (2 x 40 + 37.5 = 117.5 at level 50 when solo).
 export const BERSERK_DAMAGE_BASE = 40;
 export const BERSERK_DAMAGE_PER_LEVEL = 0.75;
-// Berserker Lust for Blood: additive damage, 1200 at Berserk 50 solo (24 per level; owner, 2026-11-25). Not halved by
-// the solo-class rule: the ADR solo lines measured the Berserk base, not Lust for Blood.
-export const LUST_FOR_BLOOD_PER_LEVEL = 24;
+// Berserker Lust for Blood: additive damage, fully stacked. 5 hits of 30% + 3% per Berserk level each when solo, so 900
+// at Berserk 50. Source: skydmg.pages.dev; the wiki lists the same +3% per level and hit.
+export const LUST_FOR_BLOOD_BASE = 150;
+export const LUST_FOR_BLOOD_PER_LEVEL = 15;
 // Combat skill Warrior bonus: +4% additive damage per level to 50, +1% per level from 51 to 60 (210 at 60).
 // Applies to every class (Mage is scored as LCM, the mage beam).
 export const WARRIOR_PER_LEVEL = 4;

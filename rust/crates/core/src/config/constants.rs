@@ -30,9 +30,10 @@ pub const ARCHER_ARROW_DAMAGE_SOLO: f64 = 50.0;
 pub const ARCHER_ARROW_DAMAGE_PER_LEVEL: f64 = 1.6;
 pub const BERSERK_DAMAGE_BASE: f64 = 40.0;
 pub const BERSERK_DAMAGE_PER_LEVEL: f64 = 0.75;
-/// Berserker Lust for Blood: additive damage, 1200 at Berserk 50 solo (24 per level; owner, 2026-11-25). Not halved by
-/// the solo-class rule: the ADR solo lines measured the Berserk base, not Lust for Blood.
-pub const LUST_FOR_BLOOD_PER_LEVEL: f64 = 24.0;
+/// Berserker Lust for Blood: additive damage, fully stacked. 5 hits of 30% + 3% per Berserk level each when solo, so 900
+/// at Berserk 50.
+pub const LUST_FOR_BLOOD_BASE: f64 = 150.0;
+pub const LUST_FOR_BLOOD_PER_LEVEL: f64 = 15.0;
 pub const WARRIOR_PER_LEVEL: f64 = 4.0;
 pub const WARRIOR_PER_LEVEL_AFTER_50: f64 = 1.0;
 
