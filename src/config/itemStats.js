@@ -16,6 +16,7 @@
 //     classes: ['arch'],     // only count these stats for these classes (optional)
 //     arrows: 3,             // shortbows: arrows per shot (DPS = damage per arrow x arrows x shots per second)
 //     shotTicks: 10,         // shortbows: base ticks between shots (attack speed lowers it)
+//     perKillDigit: { ... }, // stats for each digit of the item's own kill counter (at most KILL_DIGIT_CAP digits)
 //     statMultiplier: 2,     // multiplies every stat on the item, reforge and gems included (Necron heads on Floor 7)
 //   }
 //
@@ -66,9 +67,21 @@ export const ITEM_STATS = {
   // Fragged Terminator (0.28, Voidgloom fragments): same bow, a little more damage and strength.
   STARRED_TERMINATOR: { stats: { multCritChance: 0.25 }, arrows: 3, shotTicks: 10 },
 
+  // Blood God Crest and Sigil: +1 / +2 strength per digit of the kill counter on the item.
+  BLOOD_GOD_CREST: { perKillDigit: { strength: 1 } },
+  BLOOD_GOD_SIGIL: { perKillDigit: { strength: 2 } },
+
+  // Crystals that work by day. It is always day in dungeons, so the Night and Moonlight Crystals only give Accessory Power.
+  DAY_CRYSTAL: { stats: { strength: 5 } },
+  SUNSHINE_CRYSTAL: { stats: { strength: 10 } },
+
   // Example: a sword that adds +25% damage against dragons only.
   // EXAMPLE_SWORD: { dragon: { additiveDamage: 25 } },
 };
+
+// Kill counter digits that count, and the digits a bought one is assumed to have (10,000 kills or more).
+export const KILL_DIGIT_CAP = 7;
+export const ASSUMED_KILL_DIGITS = 5;
 
 // ============================================================================
 //  MISC BUFFS (potions, mayor perks, anything always active)

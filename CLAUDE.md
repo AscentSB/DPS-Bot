@@ -77,4 +77,7 @@ Discord bot (`/dps archer|berserker|mage`) for Hypixel SkyBlock M7. It reads a p
 - Gold collection digits (Golden Dragon), one row per unmaxed collection when The One is worn. The Gold row's label shows the strength against the main boss with what raises it: the pet item, Chimera on the weapon (active Golden Dragon) and a Chimera Ragnarock (strongest owned pet), e.g. "+15 strength, +110.3 with Chimera".
 - Quest accessories (soulbound), listed only when magical power rises: free ones (unpriced) and ones an NPC sells for coins (Odger's teeth, Lucius, Kuudra Follower; the cost and NPC go in the label, never in the coin list). In a chain, list only the next tier that changes rarity.
 - 2 IQ Points shows as "+2% intelligence" (additive intelligence).
+- It is always day in dungeons: Day and Sunshine Crystals give their strength, Night and Moonlight Crystals only Accessory Power.
+- Blood God Crest and Sigil: +1 / +2 strength per digit of the kill counter on the item (`blood_god_kills`, max 7 digits). The next digit is a profile upgrade.
+- Pocket Espresso Machine works like the Handy Blood Chalice: off by default, "Enable" row for Mage (+100 intelligence, needs Enderman Slayer IV).
 - Handy Blood Chalice in the bag counts as off (API does not show the toggle). "Enable Handy Blood Chalice" row: +20 ferocity (Berserker vs withers only), needs Enderman Slayer V; below that, the Enderman Slayer 4 → 5 row also enables it.

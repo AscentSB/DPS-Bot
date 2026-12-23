@@ -80,12 +80,38 @@ pub static SLAYER_BONUSES: &[SlayerBonus] = &[
 
 pub const SLAYER_MAX_LEVEL: f64 = 9.0;
 
-/// Handy Blood Chalice (in the accessory bag): toggled on, +20 ferocity in combat (costs Soulflow). Needs Enderman
-/// Slayer V. The API does not say whether it is on, so it counts as off and enabling it is a profile upgrade.
-pub const BLOOD_CHALICE_ID: &str = "HANDY_BLOOD_CHALICE";
-pub const BLOOD_CHALICE_FEROCITY: f64 = 20.0;
-pub const BLOOD_CHALICE_SLAYER_BOSS: &str = "enderman";
-pub const BLOOD_CHALICE_SLAYER_LEVEL: i32 = 5;
+/// One entry of JS `TOGGLED_ACCESSORIES`: an accessory (in the bag) that gives `stats` in combat while switched on
+/// (costs Soulflow). The API does not say whether one is on, so it counts as off and enabling it is a profile upgrade.
+#[derive(Clone, Copy, Debug)]
+pub struct ToggledAccessory {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub stats: &'static [(Stat, f64)],
+    /// The stats in its label.
+    pub text: &'static str,
+    pub slayer_boss: &'static str,
+    pub slayer_level: i32,
+}
+
+/// JS `TOGGLED_ACCESSORIES`, in order.
+pub static TOGGLED_ACCESSORIES: &[ToggledAccessory] = &[
+    ToggledAccessory {
+        id: "HANDY_BLOOD_CHALICE",
+        name: "Handy Blood Chalice",
+        stats: &[(Stat::Ferocity, 20.0)],
+        text: "+20 ferocity",
+        slayer_boss: "enderman",
+        slayer_level: 5,
+    },
+    ToggledAccessory {
+        id: "POCKET_ESPRESSO_MACHINE",
+        name: "Pocket Espresso Machine",
+        stats: &[(Stat::Intelligence, 100.0)],
+        text: "+100 intelligence",
+        slayer_boss: "enderman",
+        slayer_level: 4,
+    },
+];
 
 pub const BOOK_OF_PROGRESSION_ID: &str = "BOOK_OF_PROGRESSION";
 pub const BOOK_DAMAGE_OPTION: &str = "EXTRA_INFLICTION";

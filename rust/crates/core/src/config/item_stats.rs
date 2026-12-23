@@ -24,6 +24,8 @@ pub struct ItemStatDef {
     pub shot_ticks: Option<f64>,
     /// Multiplies every flat stat on the item (Necron heads).
     pub stat_multiplier: Option<f64>,
+    /// Stats for each digit of the item's own kill counter (at most `KILL_DIGIT_CAP` digits).
+    pub per_kill_digit: &'static [(Stat, f64)],
     /// Flat stats per Catacombs level (Necron's Blade refinements).
     pub per_cata_level: &'static [(Stat, f64)],
     /// Note shown next to the item's name in upgrade lists.
@@ -42,10 +44,16 @@ const B: ItemStatDef = ItemStatDef {
     arrows: None,
     shot_ticks: None,
     stat_multiplier: None,
+    per_kill_digit: &[],
     per_cata_level: &[],
     note: None,
     master_mode_only: false,
 };
+
+/// Kill counter digits that count.
+pub const KILL_DIGIT_CAP: f64 = 7.0;
+/// Digits a bought counter is assumed to have (10,000 kills or more).
+pub const ASSUMED_KILL_DIGITS: f64 = 5.0;
 
 /// JS `ITEM_STATS`, in key order.
 pub static ITEM_STATS: &[ItemStatDef] = &[
@@ -69,6 +77,11 @@ pub static ITEM_STATS: &[ItemStatDef] = &[
     ItemStatDef { id: "MASTER_SKULL_TIER_6", stats: &[(Stat::MultStrength, 1.08)], master_mode_only: true, ..B },
     ItemStatDef { id: "MASTER_SKULL_TIER_7", stats: &[(Stat::MultStrength, 1.1)], master_mode_only: true, ..B },
     ItemStatDef { id: "STARRED_TERMINATOR", stats: &[(Stat::MultCritChance, 0.25)], arrows: Some(3.0), shot_ticks: Some(10.0), ..B },
+    ItemStatDef { id: "BLOOD_GOD_CREST", per_kill_digit: &[(Stat::Strength, 1.0)], ..B },
+    ItemStatDef { id: "BLOOD_GOD_SIGIL", per_kill_digit: &[(Stat::Strength, 2.0)], ..B },
+    // Always day in dungeons: the Night and Moonlight Crystals only give Accessory Power.
+    ItemStatDef { id: "DAY_CRYSTAL", stats: &[(Stat::Strength, 5.0)], ..B },
+    ItemStatDef { id: "SUNSHINE_CRYSTAL", stats: &[(Stat::Strength, 10.0)], ..B },
 ];
 
 /// JS `ITEM_STATS[id]`.
@@ -94,6 +107,10 @@ pub fn item_stats(id: &str) -> Option<&'static ItemStatDef> {
         "MASTER_SKULL_TIER_6" => 17,
         "MASTER_SKULL_TIER_7" => 18,
         "STARRED_TERMINATOR" => 19,
+        "BLOOD_GOD_CREST" => 20,
+        "BLOOD_GOD_SIGIL" => 21,
+        "DAY_CRYSTAL" => 22,
+        "SUNSHINE_CRYSTAL" => 23,
         _ => return None,
     };
     Some(&ITEM_STATS[i])

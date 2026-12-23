@@ -634,6 +634,9 @@ fn item_stats() -> Vec<(&'static str, Value)> {
                         opt(&mut v, "arrows", d.arrows, n);
                         opt(&mut v, "shotTicks", d.shot_ticks, n);
                         opt(&mut v, "statMultiplier", d.stat_multiplier, n);
+                        if !d.per_kill_digit.is_empty() {
+                            v.push(("perKillDigit", st(d.per_kill_digit)));
+                        }
                         if !d.per_cata_level.is_empty() {
                             v.push(("perCataLevel", st(d.per_cata_level)));
                         }
@@ -646,6 +649,8 @@ fn item_stats() -> Vec<(&'static str, Value)> {
                     .collect(),
             ),
         ),
+        ("KILL_DIGIT_CAP", n(ist::KILL_DIGIT_CAP)),
+        ("ASSUMED_KILL_DIGITS", n(ist::ASSUMED_KILL_DIGITS)),
         ("MISC_BUFFS", by_class(|cl| cl, misc)),
         ("REFORGE_OVERRIDES", obj(vec![])),
     ]
@@ -695,6 +700,23 @@ fn profile() -> Vec<(&'static str, Value)> {
                 pr::SKILL_BONUSES
                     .iter()
                     .map(|s| (s.skill.to_string(), obj(vec![("max", n(s.max)), ("steps", level_map(s.steps))])))
+                    .collect(),
+            ),
+        ),
+        (
+            "TOGGLED_ACCESSORIES",
+            Value::Array(
+                pr::TOGGLED_ACCESSORIES
+                    .iter()
+                    .map(|t| {
+                        obj(vec![
+                            ("id", json!(t.id)),
+                            ("name", json!(t.name)),
+                            ("stats", st(t.stats)),
+                            ("text", json!(t.text)),
+                            ("slayer", obj(vec![("boss", json!(t.slayer_boss)), ("level", json!(t.slayer_level))])),
+                        ])
+                    })
                     .collect(),
             ),
         ),

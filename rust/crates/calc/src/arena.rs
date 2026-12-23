@@ -214,6 +214,7 @@ pub(crate) fn hash_state(s: &ItemState) -> u64 {
     }
     s.floor.map(f64::to_bits).hash(&mut h);
     s.stat_boost.map(f64::to_bits).hash(&mut h);
+    s.kills.map(f64::to_bits).hash(&mut h);
     s.dual_wield.hash(&mut h);
     h.finish()
 }
@@ -237,6 +238,7 @@ pub(crate) fn state_eq(a: &ItemState, b: &ItemState) -> bool {
         && a.pet == b.pet
         && a.floor.map(f64::to_bits) == b.floor.map(f64::to_bits)
         && a.stat_boost.map(f64::to_bits) == b.stat_boost.map(f64::to_bits)
+        && a.kills.map(f64::to_bits) == b.kills.map(f64::to_bits)
         && a.dual_wield == b.dual_wield
         && a.enchants.len() == b.enchants.len()
         && a.enchants.iter().zip(b.enchants.iter()).all(|(x, y)| x == y)

@@ -202,8 +202,9 @@ pub struct Ctx {
     /// JS `singleBoss(ctx)` (0 = wither, 1 = dragon): Mage LCM (Master Mode) with one boss picked has one gear set, tuned
     /// for that boss. `build_loadout` sets it (the JS sets `ctx.weights` there).
     pub single_boss: Option<usize>,
-    /// JS `ctx.bloodChalice`: Handy Blood Chalice toggled on (only set by its profile upgrade row).
-    pub blood_chalice: bool,
+    /// JS `ctx.toggled`: accessories switched on, bit `i` = `TOGGLED_ACCESSORIES[i]` (only set by their profile upgrade
+    /// rows).
+    pub toggled: u32,
     pub resource: Arc<Resource>,
     pub d: Arc<CtxDerived>,
     pub tuning_plan: TuningPlan,
@@ -266,7 +267,7 @@ impl Ctx {
             any_chest: init.any_chest,
             no_clear_boots: init.no_clear_boots,
             single_boss: None,
-            blood_chalice: false,
+            toggled: 0,
             resource: init.resource,
             d: Arc::new(placeholder_derived()),
             tuning_plan: TuningPlan { len: 0, sinks: [TuneSink { stat: Stat::Strength, share: 0.0, per_point: 0.0 }; 6] },

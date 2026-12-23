@@ -6,7 +6,7 @@ import {
   DOUBLESHOT_BASE, DOUBLESHOT_PER_LEVEL, BASE_SPEED, speedCap, sheetSpeedFor, CLEAR_BOOTS_CLASSES, EXTRA_SPEED, DUNGEON_POTION,
   WITHER_IMPACT_WEAPONS, WITHER_SCROLLS, ULTIMATE_WITHER_SCROLL, SA_CLOAK_IDS, SA_CLOAK_MULTIPLIER, DEFAULT_MAXED_COLLECTIONS, SA_CLOAK_COOLDOWN_S, MAGE_COOLDOWN_REDUCTION_BASE, MAGE_COOLDOWN_REDUCTION_PER_LEVEL, MAGE_COOLDOWN_REDUCTION_MAX, MAGE_ABILITY_DAMAGE_BASE, MAGE_ABILITY_DAMAGE_PER_5_LEVELS, ENCHANTING_ABILITY_DAMAGE_PER_LEVEL, ENCHANTING_MAX_LEVEL, LOVING_ABILITY_MULTIPLIER, IMPLOSION_BELT_ID, IMPLOSION_BELT_MULTIPLIER, FABLED_MULTIPLIER, FEROCITY_EFFECTIVENESS, FEROCITY_CAP, ARROW_DAMAGE, BOSS_SWARM_ENEMIES, RCM_SWARM_ENEMIES, RCM_ENCHANTS, THUNDERLORD_EVERY, MAGE_FIRST_STRIKE_DPS,
 } from '../config/constants.js';
-import { ITEM_STATS, MISC_BUFFS, REFORGE_OVERRIDES } from '../config/itemStats.js';
+import { ITEM_STATS, MISC_BUFFS, REFORGE_OVERRIDES, KILL_DIGIT_CAP, ASSUMED_KILL_DIGITS } from '../config/itemStats.js';
 import { ENCHANTS } from '../config/enchants.js';
 import { GEMSTONES } from '../config/gemstones.js';
 import {
@@ -20,7 +20,7 @@ import { ARMOR_SETS } from '../config/armorSets.js';
 import { petStats } from '../lib/pets.js';
 import { floorTierIndex, dropStatMultiplier, dropBaseRarity } from '../lib/drops.js';
 import { EXCLUDED_PETS, TIER_BOOST_ID } from '../config/pets.js';
-import { BASE_CRIT_DAMAGE, SKILL_BONUSES, SLAYER_BONUSES, SB_STRENGTH_EVERY, HARP_SONGS, BLOOD_CHALICE_ID, BLOOD_CHALICE_FEROCITY } from '../config/profile.js';
+import { BASE_CRIT_DAMAGE, SKILL_BONUSES, SLAYER_BONUSES, SB_STRENGTH_EVERY, HARP_SONGS, TOGGLED_ACCESSORIES } from '../config/profile.js';
 import REFORGE_DATA from '../data/reforges.json' with { type: 'json' };
 import ACCESSORY_DATA from '../data/accessories.json' with { type: 'json' };
 import {
@@ -368,6 +368,12 @@ export function itemRawStats(item, ctx, opts) {
   return memo(rawStore, item, itemKey(ctx), () => computeItemRawStats(item, ctx, {}));
 }
 
+// Digits on an item's kill counter that count. A bought one (no counter read) gets ASSUMED_KILL_DIGITS.
+export function killDigits(item) {
+  if (item.kills == null) return ASSUMED_KILL_DIGITS;
+  return item.kills > 0 ? Math.min(String(Math.floor(item.kills)).length, KILL_DIGIT_CAP) : 0;
+}
+
 function computeItemRawStats(item, ctx, { chimeraPetStrength = 0 } = {}) {
   const base = baseItemStats(item.id, ctx.resource, ctx.cls, ctx.cataLevel, ctx.floorMode);
   const out = { global: { ...base.global }, wither: { ...base.wither }, dragon: { ...base.dragon } };
@@ -381,6 +387,9 @@ function computeItemRawStats(item, ctx, { chimeraPetStrength = 0 } = {}) {
   }
 
   for (const { gem, quality } of Object.values(item.gems?.slots ?? {})) addLoose(out.global, gemStat(gem, quality, rarity));
+
+  const perKillDigit = ITEM_STATS[item.id]?.perKillDigit;
+  if (perKillDigit) addLoose(out.global, perKillDigit, killDigits(item));
 
   if (weapon) {
     const potatoes = Math.min(item.hpb ?? 0, HOT_POTATO.max + FUMING_POTATO.max);
@@ -657,7 +666,7 @@ function potionBoost(loadout, ctx) {
 }
 
 function setBonuses(loadout, cls) {
-  const ids = Object.values(loadout.armor).filter(Boolean).map((i) => i.id);
+  const ids = [...Object.values(loadout.armor), ...Object.values(loadout.equipment)].filter(Boolean).map((i) => i.id);
   const out = {};
   for (const s of ARMOR_SETS) {
     if (s.classes && !s.classes.includes(cls)) continue;
@@ -868,8 +877,8 @@ function bucketsBeforeTuning(loadout, c, activeExtras) {
 
   const acc = accessoryStats(loadout, c, shards.tuningPoints);
   add(acc.stats);
-  // Handy Blood Chalice toggled on (ctx.bloodChalice, only set by its profile upgrade row).
-  if (c.bloodChalice && loadout.accessories.has(BLOOD_CHALICE_ID)) add({ ferocity: BLOOD_CHALICE_FEROCITY });
+  // Accessories toggled on (ctx.toggled, only set by their profile upgrade rows).
+  for (const t of TOGGLED_ACCESSORIES) if (c.toggled?.includes(t.id) && loadout.accessories.has(t.id)) add(t.stats);
   for (const t of TARGETS) if (isBow(gear[t].weapon)) buckets[t].additiveDamage += buckets[t].bowDamage;
   // Speed only has to hit the cap during the clear, so faster clear boots count for speed.
   const bootsSpeed = (item) => (item ? itemContribution(item, c).global.speed ?? 0 : 0);

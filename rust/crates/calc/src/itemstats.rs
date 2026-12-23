@@ -3,7 +3,7 @@
 
 use crate::arena::*;
 use crate::ctx::Ctx;
-use crate::helpers::item_rarity_of;
+use crate::helpers::{item_rarity_of, kill_digits};
 use crate::ids::*;
 use crate::loose::Loose;
 use dps_core::config::accessories::{ENRICHABLE_RARITIES, ENRICHMENT_TUNING_POINTS, POWERS};
@@ -389,6 +389,10 @@ impl Model {
             if let Some((stat, value)) = gem_stat(&g.gem, &g.quality, rarity) {
                 out.global.add_one(stat, value, 1.0);
             }
+        }
+
+        if let Some(o) = item_stats(&st.id).filter(|o| !o.per_kill_digit.is_empty()) {
+            out.global.add_loose(o.per_kill_digit, kill_digits(st));
         }
 
         if weapon {

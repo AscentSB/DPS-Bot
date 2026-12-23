@@ -22,11 +22,12 @@ export const SLAYER_BONUSES = {
 };
 export const SLAYER_MAX_LEVEL = 9;
 
-// Handy Blood Chalice (in the accessory bag): toggled on, +20 ferocity in combat (costs Soulflow). Needs Enderman
-// Slayer V. The API does not say whether it is on, so it counts as off and enabling it is a profile upgrade.
-export const BLOOD_CHALICE_ID = 'HANDY_BLOOD_CHALICE';
-export const BLOOD_CHALICE_FEROCITY = 20;
-export const BLOOD_CHALICE_SLAYER = { boss: 'enderman', level: 5 };
+// Accessories with an on / off switch (in the accessory bag): on, they give `stats` in combat and cost Soulflow. The API
+// does not say whether one is on, so it counts as off and enabling it is a profile upgrade. text: the stats in its label.
+export const TOGGLED_ACCESSORIES = [
+  { id: 'HANDY_BLOOD_CHALICE', name: 'Handy Blood Chalice', stats: { ferocity: 20 }, text: '+20 ferocity', slayer: { boss: 'enderman', level: 5 } },
+  { id: 'POCKET_ESPRESSO_MACHINE', name: 'Pocket Espresso Machine', stats: { intelligence: 100 }, text: '+100 intelligence', slayer: { boss: 'enderman', level: 4 } },
+];
 
 // Book of Progression: its damage option (Extra Infliction) was removed from the game (owner, 2026-11-17).
 // The profile's leveling.bop_bonus is still read but gives nothing.

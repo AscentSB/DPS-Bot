@@ -1178,7 +1178,7 @@ test('Handy Blood Chalice: enabling it is a Berserker profile upgrade (+20 feroc
   const b = run('bers', 5);
   assert.ok(b.labels.includes(enable), b.labels.join(', '));
   const off = evaluate({ ...b.l, activePets: {} }, b.ctx, b.w);
-  const on = evaluate({ ...b.l, activePets: {} }, { ...b.ctx, bloodChalice: true }, b.w);
+  const on = evaluate({ ...b.l, activePets: {} }, { ...b.ctx, toggled: ['HANDY_BLOOD_CHALICE'] }, b.w);
   assert.ok(on.wither > off.wither);
   close(on.dragon, off.dragon);
   // Below Enderman Slayer V: the level that unlocks it enables it.
@@ -1187,6 +1187,77 @@ test('Handy Blood Chalice: enabling it is a Berserker profile upgrade (+20 feroc
   assert.ok(low.labels.includes('Enderman Slayer 4 → 5 (enable Handy Blood Chalice)'), low.labels.join(', '));
   assert.ok(!run('bers', 5, false).labels.includes(enable));
   assert.ok(!run('arch', 5).labels.includes(enable));
+});
+
+test('Pocket Espresso Machine: enabling it is a Mage profile upgrade (+100 intelligence, Enderman Slayer IV)', () => {
+  const res = new Map([...resource, ...['HANDY_BLOOD_CHALICE', 'POCKET_ESPRESSO_MACHINE'].map((id) => [id, { id, name: id, category: 'ACCESSORY', tier: 'COMMON' }])]);
+  const run = (cls, slayers) => {
+    const ctx = makeContext({ cls, cataLevel: 50, mageLevel: 50, resource: res, slayers });
+    const w = weightsFor(cls);
+    const l = buildLoadout(profile(['HYPERION', 'TERMINATOR', 'POCKET_ESPRESSO_MACHINE'].map((id) => newItem(id, res))), ctx, w);
+    return { labels: profileUpgrades(l, ctx, w).rows.map((r) => r.label), l, ctx, w };
+  };
+  const enable = 'Enable Pocket Espresso Machine (+100 intelligence, uses Soulflow)';
+  const m = run('mage', { enderman: 4 });
+  assert.ok(m.labels.includes(enable), m.labels.join(', '));
+  // Worth the same as an accessory with 100 intelligence.
+  const int = (l, ctx) => evaluate(l, ctx, m.w).stats.wither.intelligence;
+  res.set('INT_CHARM', { id: 'INT_CHARM', name: 'Int Charm', category: 'ACCESSORY', tier: 'SPECIAL', stats: { INTELLIGENCE: 100 } });
+  const charm = { ...m.l, accessories: new Map(m.l.accessories).set('INT_CHARM', newItem('INT_CHARM', res)) };
+  assert.ok(int(charm, m.ctx) > int(m.l, m.ctx) + 100);
+  close(int(m.l, { ...m.ctx, toggled: ['POCKET_ESPRESSO_MACHINE'] }), int(charm, m.ctx));
+  const low = run('mage', { enderman: 3 });
+  assert.ok(!low.labels.includes(enable));
+  assert.ok(low.labels.includes('Enderman Slayer 3 → 4 (enable Pocket Espresso Machine)'), low.labels.join(', '));
+  assert.ok(!run('arch', { enderman: 4 }).labels.includes(enable));
+});
+
+test('Blood God Crest and Sigil: strength per digit of their own kill counter, and the next digit is a profile upgrade', () => {
+  const res = new Map([...resource, ['BLOOD_GOD_CREST', { id: 'BLOOD_GOD_CREST', name: 'Blood God Crest', category: 'ACCESSORY', tier: 'COMMON' }],
+    ['BLOOD_GOD_SIGIL', { id: 'BLOOD_GOD_SIGIL', name: 'Blood God Sigil', category: 'ACCESSORY', tier: 'UNCOMMON' }]]);
+  const read = (id, kills) => toItemState({ tag: { ExtraAttributes: { id, ...(kills == null ? {} : { blood_god_kills: kills }) } } }, res);
+  const ctx = makeContext({ cls: 'arch', cataLevel: 50, resource: res });
+  const strength = (item) => itemContribution(item, ctx).global.strength ?? 0;
+  assert.deepEqual([undefined, 0, 9, 188_469, 1e6, 3e8].map((k) => strength(read('BLOOD_GOD_CREST', k))), [0, 0, 1, 6, 7, 7]);
+  assert.equal(strength(read('BLOOD_GOD_SIGIL', 188_469)), 12);
+  // A bought one has no counter to read: 5 digits.
+  assert.equal(strength(newItem('BLOOD_GOD_CREST', res)), 5);
+  assert.equal(read('HYPERION').kills, undefined);
+  const w = weightsFor('arch');
+  const rows = (item) => profileUpgrades(buildLoadout(profile([newItem('TERMINATOR', res), item]), ctx, w), ctx, w).rows.map((r) => r.label).filter((x) => /kill/.test(x));
+  assert.deepEqual(rows(read('BLOOD_GOD_CREST', 188_469)), ['Blood God Crest: 1,000,000 kills (+1 strength)']);
+  assert.deepEqual(rows(read('BLOOD_GOD_SIGIL', 0)), ['Blood God Sigil: 1 kill (+2 strength)']);
+  assert.deepEqual(rows(read('BLOOD_GOD_CREST', 4e6)), []);
+});
+
+test('it is always day in dungeons: Day and Sunshine Crystals give strength, Night and Moonlight do not', () => {
+  const ids = ['DAY_CRYSTAL', 'NIGHT_CRYSTAL', 'SUNSHINE_CRYSTAL', 'MOONLIGHT_CRYSTAL'];
+  const res = new Map([...resource, ...ids.map((id) => [id, { id, name: id, category: 'ACCESSORY', tier: 'RARE' }])]);
+  const ctx = makeContext({ cls: 'arch', cataLevel: 50, resource: res });
+  assert.deepEqual(ids.map((id) => itemContribution(newItem(id, res), ctx).global.strength ?? 0), [5, 0, 10, 0]);
+});
+
+test('Adaptive armor and belt give the bonus of your class', () => {
+  const add = (id, category) => [id, { id, name: id, category, tier: 'EPIC', dungeon_item: true, stats: {} }];
+  const res = new Map([...resource, add('ADAPTIVE_BELT', 'BELT'), add('STARRED_ADAPTIVE_BELT', 'BELT'), add('ADAPTIVE_BOOTS', 'BOOTS')]);
+  const gain = (cls, id) => {
+    const ctx = makeContext({ cls, cataLevel: 50, noClearBoots: true, resource: res });
+    const w = weightsFor(cls);
+    const weapon = newItem(cls === 'mage' ? 'HYPERION' : 'TERMINATOR', res);
+    const l = buildLoadout(profile([weapon]), ctx, w);
+    const worn = id === 'ADAPTIVE_BOOTS' ? { ...l, armor: { ...l.armor, BOOTS: newItem(id, res) } } : { ...l, equipment: { ...l.equipment, BELT: newItem(id, res) } };
+    return evaluate(worn, ctx, w).wither / evaluate(l, ctx, w).wither;
+  };
+  for (const cls of ['arch', 'bers', 'mage']) for (const id of ['ADAPTIVE_BELT', 'STARRED_ADAPTIVE_BELT', 'ADAPTIVE_BOOTS']) assert.ok(gain(cls, id) > 1, `${cls} ${id}`);
+});
+
+test('pet items: Bigger Teeth, Serrated Claws and Minos Relic', async () => {
+  const { petStats } = await import('../src/lib/pets.js');
+  const tiger = (heldItem) => petStats({ type: 'TIGER', tier: 'LEGENDARY', heldItem }).stats;
+  const bare = tiger(null);
+  close(tiger('BIGGER_TEETH').critChance - bare.critChance, 10);
+  close(tiger('SERRATED_CLAWS').critDamage - bare.critDamage, 25);
+  for (const k of ['strength', 'critChance', 'critDamage', 'ferocity']) close(tiger('MINOS_RELIC')[k], bare[k] * 1.333);
 });
 
 test('runDps returns plain data for the worker (coin and profile menus); bows get arrow damage', async () => {

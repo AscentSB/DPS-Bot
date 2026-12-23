@@ -1153,6 +1153,83 @@ fn ferocity_berserker_wither_only() {
 }
 
 #[test]
+fn pocket_espresso_machine_and_blood_god_rows() {
+    let acc = |id: &str, name: &str| json!({"id":id,"name":name,"category":"ACCESSORY","tier":"COMMON"});
+    let res = with_items(
+        &base_resource(),
+        vec![acc("POCKET_ESPRESSO_MACHINE", "Pocket Espresso Machine"), acc("BLOOD_GOD_CREST", "Blood God Crest"), acc("BLOOD_GOD_SIGIL", "Blood God Sigil")],
+    );
+    let labels = |cls: Class, enderman: i32, accessory: ItemState| -> Vec<String> {
+        let ctx = mk_ctx(cls, 50.0, &res, |i| {
+            i.mage_level = 50.0;
+            i.slayers = Some([("enderman".to_string(), enderman)].into_iter().collect());
+        });
+        let mut w = World::new(ctx, weights(cls));
+        let weapon = if cls == Class::Mage { "HYPERION" } else { "TERMINATOR" };
+        let l = w.build(&[new_it(&res, weapon), accessory], &[], &[], &[]);
+        let wt = w.w;
+        profile_upgrades(&mut w.model, &w.ctx, wt, &l, None).0.into_iter().map(|r| r.0).collect()
+    };
+    let espresso = || new_it(&res, "POCKET_ESPRESSO_MACHINE");
+    let enable = "Enable Pocket Espresso Machine (+100 intelligence, uses Soulflow)".to_string();
+    assert!(labels(Class::Mage, 4, espresso()).contains(&enable));
+    let low = labels(Class::Mage, 3, espresso());
+    assert!(!low.contains(&enable));
+    assert!(low.contains(&"Enderman Slayer 3 → 4 (enable Pocket Espresso Machine)".to_string()), "{low:?}");
+    assert!(!labels(Class::Arch, 4, espresso()).contains(&enable));
+    // Blood God Crest and Sigil: the next digit on their own kill counter.
+    let rows = |id: &str, kills: f64| -> Vec<String> {
+        let item = with(new_it(&res, id), |i| i.kills = Some(kills));
+        labels(Class::Arch, 9, item).into_iter().filter(|l| l.contains("kill")).collect()
+    };
+    assert_eq!(rows("BLOOD_GOD_CREST", 188_469.0), ["Blood God Crest: 1,000,000 kills (+1 strength)"]);
+    assert_eq!(rows("BLOOD_GOD_SIGIL", 0.0), ["Blood God Sigil: 1 kill (+2 strength)"]);
+    assert!(rows("BLOOD_GOD_CREST", 4e6).is_empty());
+}
+
+#[test]
+fn accessories_with_kill_digits_crystals_and_adaptive_bonuses() {
+    let acc = |id: &str| json!({"id":id,"name":id,"category":"ACCESSORY","tier":"RARE"});
+    let gear = |id: &str, cat: &str| json!({"id":id,"name":id,"category":cat,"tier":"EPIC","dungeon_item":true,"stats":{}});
+    let res = with_items(
+        &base_resource(),
+        vec![
+            acc("BLOOD_GOD_CREST"),
+            acc("BLOOD_GOD_SIGIL"),
+            acc("DAY_CRYSTAL"),
+            acc("NIGHT_CRYSTAL"),
+            acc("SUNSHINE_CRYSTAL"),
+            acc("MOONLIGHT_CRYSTAL"),
+            gear("ADAPTIVE_BELT", "BELT"),
+            gear("ADAPTIVE_BOOTS", "BOOTS"),
+        ],
+    );
+    let mut w = World::new(mk_ctx(Class::Arch, 50.0, &res, |_| {}), weights(Class::Arch));
+    let mut strength = |id: &str, kills: Option<f64>| {
+        let item = with(new_it(&res, id), |i| i.kills = kills);
+        contribution(&mut w, &item, 0).global.get0(Stat::Strength)
+    };
+    for (kills, want) in [(Some(0.0), 0.0), (Some(9.0), 1.0), (Some(188_469.0), 6.0), (Some(1e6), 7.0), (Some(3e8), 7.0), (None, 5.0)] {
+        assert_eq!(strength("BLOOD_GOD_CREST", kills), want, "{kills:?}");
+    }
+    assert_eq!(strength("BLOOD_GOD_SIGIL", Some(188_469.0)), 12.0);
+    let crystals = ["DAY_CRYSTAL", "NIGHT_CRYSTAL", "SUNSHINE_CRYSTAL", "MOONLIGHT_CRYSTAL"].map(|id| strength(id, None));
+    assert_eq!(crystals, [5.0, 0.0, 10.0, 0.0]);
+    for cls in Class::ALL {
+        let damage = |extra: Option<&str>| {
+            let mut w = World::new(mk_ctx(cls, 50.0, &res, |i| i.no_clear_boots = true), weights(cls));
+            let weapon = if cls == Class::Mage { "HYPERION" } else { "TERMINATOR" };
+            let items: Vec<ItemState> = std::iter::once(weapon).chain(extra).map(|id| new_it(&res, id)).collect();
+            let l = w.build(&items, &[], &[], &[]);
+            w.eval(&l).damage[0]
+        };
+        for id in ["ADAPTIVE_BELT", "ADAPTIVE_BOOTS"] {
+            assert!(damage(Some(id)) > damage(None), "{cls:?} {id}");
+        }
+    }
+}
+
+#[test]
 fn blood_chalice_profile_upgrade() {
     let res = with_items(
         &base_resource(),
@@ -1186,7 +1263,7 @@ fn blood_chalice_profile_upgrade() {
     let mut l = w.build(&[new_it(&res, "TERMINATOR"), new_it(&res, "HANDY_BLOOD_CHALICE")], &[], &[], &[]);
     l.active_pets = [None, None];
     let off = w.eval(&l);
-    w.ctx.blood_chalice = true;
+    w.ctx.toggled = 1;
     let on = w.eval(&l);
     assert!(on.wither() > off.wither());
     close(on.dragon(), off.dragon());

@@ -11,7 +11,7 @@ use dps_core::config::constants::*;
 use dps_core::config::enchants::enchant;
 use dps_core::config::essence::ESSENCE_PERKS;
 use dps_core::config::item_stats::ITEM_STATS;
-use dps_core::config::profile::{BLOOD_CHALICE_FEROCITY, BLOOD_CHALICE_ID, };
+use dps_core::config::profile::TOGGLED_ACCESSORIES;
 use dps_core::config::upgrades::{ExtraUpgrade, EXTRA_UPGRADES};
 use dps_core::formulas::*;
 use dps_core::jsmath;
@@ -324,7 +324,7 @@ fn truthy(x: Option<f64>) -> Option<f64> {
     x.filter(|&v| v != 0.0 && !v.is_nan())
 }
 
-fn set_bonuses(model: &Model, armor: &SlotMap, cls: Class) -> Loose {
+fn set_bonuses(model: &Model, armor: &SlotMap, equipment: &SlotMap, cls: Class) -> Loose {
     use dps_core::config::armor_sets::ARMOR_SETS;
     let mut out = Loose::new();
     for (i, s) in ARMOR_SETS.iter().enumerate() {
@@ -334,7 +334,7 @@ fn set_bonuses(model: &Model, armor: &SlotMap, cls: Class) -> Loose {
             }
         }
         let mut n = 0u32;
-        for it in armor.values() {
+        for it in armor.values().chain(equipment.values()) {
             if model.flags(it).set_mask & (1 << i) != 0 {
                 n += 1;
             }
@@ -463,7 +463,7 @@ fn pre_pet<'l>(
             b.add_one(Stat::AdditiveAttackSpeed, lg, 1.0);
             b.add_one(Stat::AdditiveCritChance, lg, 1.0);
         }
-        b.add_loose(&set_bonuses(model, &g.armor, cls), 1.0);
+        b.add_loose(&set_bonuses(model, &g.armor, &g.equipment, cls), 1.0);
 
         // Extras.
         b.add_loose(&ex_global, 1.0);
@@ -600,9 +600,13 @@ fn post_pet<'a>(model: &'a Model, ctx: &Ctx, l: &Loadout, gears: &[GearView; 2],
 
         // Accessory bag.
         b.add_loose(&acc.stats, 1.0);
-        // Handy Blood Chalice toggled on (ctx.blood_chalice, only set by its profile upgrade row).
-        if ctx.blood_chalice && model.find_kind(BLOOD_CHALICE_ID).is_some_and(|k| model.bag_get(l.accessories, k).is_some()) {
-            b.add_one(Stat::Ferocity, BLOOD_CHALICE_FEROCITY, 1.0);
+        // Accessories toggled on (ctx.toggled, only set by their profile upgrade rows).
+        for (i, a) in TOGGLED_ACCESSORIES.iter().enumerate() {
+            if ctx.toggled & (1 << i) != 0 && model.find_kind(a.id).is_some_and(|k| model.bag_get(l.accessories, k).is_some()) {
+                for &(stat, v) in a.stats {
+                    b.add_one(stat, v, 1.0);
+                }
+            }
         }
         if weapon_is_bow {
             let bow = b.get(Stat::BowDamage);

@@ -12,10 +12,10 @@ import { EXTRA_UPGRADES } from '../config/upgrades.js';
 import { ESSENCE_PERKS, ESSENCE_MIN_CATA } from '../config/essence.js';
 import FRAGGED from '../data/fragged.json' with { type: 'json' };
 import { ITEM_UPGRADES } from '../config/itemUpgrades.js';
-import { ITEM_STATS } from '../config/itemStats.js';
+import { ITEM_STATS, KILL_DIGIT_CAP } from '../config/itemStats.js';
 import {
   evaluate, weightedGain, loadoutKey, baseItemStats, isDungeon, isWeaponCategory, itemRarity, canRecomb, allReforges,
-  getReforge, reforgeAppliesTo, gemStat, accessorySuperseded, accessoryFamily, accessoryFamilyRank, accessoryChainPosition, hasWitherImpact, statRarity, itemContribution, shardLevel, totalAccessoryPower, selectPet, dpsPets, gearView, isRcm, singleBoss, flatStrength,
+  getReforge, reforgeAppliesTo, gemStat, accessorySuperseded, accessoryFamily, accessoryFamilyRank, accessoryChainPosition, hasWitherImpact, statRarity, itemContribution, shardLevel, totalAccessoryPower, selectPet, dpsPets, gearView, isRcm, singleBoss, killDigits, flatStrength,
 } from './stats.js';
 import { PET_ITEMS, BUY_RARITIES, TIER_BOOST_ID, KAT_UPGRADES, KAT_LEVEL_DISCOUNT, KAT_FLOWER_ID, GOLDEN_DRAGON_BANK_CAP, GOLD_COLLECTION_DIGITS } from '../config/pets.js';
 import { allPetTypes, petTiers, petStats, maxPetLevel, effectiveTier } from '../lib/pets.js';
@@ -23,7 +23,7 @@ import { cleanName } from '../lib/nbt.js';
 import { dropBaseRarity, isFloorDrop, highestFloor, buyPriceId } from '../lib/drops.js';
 import { meetsRequirements } from '../lib/requirements.js';
 import { formatCoins } from '../lib/format.js';
-import { SKILL_BONUSES, SLAYER_BONUSES, SLAYER_MAX_LEVEL, SB_STRENGTH_EVERY, HARP_SONGS, BLOOD_CHALICE_ID, BLOOD_CHALICE_FEROCITY, BLOOD_CHALICE_SLAYER } from '../config/profile.js';
+import { SKILL_BONUSES, SLAYER_BONUSES, SLAYER_MAX_LEVEL, SB_STRENGTH_EVERY, HARP_SONGS, TOGGLED_ACCESSORIES } from '../config/profile.js';
 import { CATA_STAT_BONUS, COMBAT_MAX_LEVEL, WOLF_SLAYER_SPEED_LEVELS } from '../config/constants.js';
 
 // Items nobody can buy (admin and unobtainable items like the Raygun).
@@ -1557,20 +1557,22 @@ export function profileUpgrades(loadout, ctx, weights, prices = null) {
     }
   }
   const slayers = ctx.player?.slayers;
-  // Handy Blood Chalice in the bag: enabling it (+20 ferocity; only Berserker uses ferocity, so only Berserker gains).
-  // Below Enderman Slayer V, the slayer level that unlocks it enables it too.
-  const chalice = loadout.accessories.has(BLOOD_CHALICE_ID) && !ctx.bloodChalice;
-  const chaliceSlayer = slayers?.[BLOOD_CHALICE_SLAYER.boss] ?? (slayers ? 0 : BLOOD_CHALICE_SLAYER.level);
-  if (chalice && chaliceSlayer >= BLOOD_CHALICE_SLAYER.level) tryCtx(`Enable Handy Blood Chalice (+${BLOOD_CHALICE_FEROCITY} ferocity, uses Soulflow)`, { bloodChalice: true });
+  // Handy Blood Chalice (only Berserker uses ferocity) and Pocket Espresso Machine (Mage) in the bag: enabling them.
+  // Below the slayer level one needs, the level that unlocks it enables it too.
+  const switches = TOGGLED_ACCESSORIES.filter((t) => loadout.accessories.has(t.id) && !ctx.toggled?.includes(t.id));
+  const enable = (list) => ({ toggled: [...(ctx.toggled ?? []), ...list.map((t) => t.id)] });
+  for (const t of switches) {
+    if (!slayers || (slayers[t.slayer.boss] ?? 0) >= t.slayer.level) tryCtx(`Enable ${t.name} (${t.text}, uses Soulflow)`, enable([t]));
+  }
   if (slayers) {
     for (const boss of new Set([...Object.keys(SLAYER_BONUSES), 'wolf'])) {
       const level = slayers[boss] ?? 0;
       if (level >= SLAYER_MAX_LEVEL) continue;
       const changes = withPlayer({ slayers: { ...slayers, [boss]: level + 1 } });
       if (boss === 'wolf' && WOLF_SLAYER_SPEED_LEVELS.includes(level + 1)) changes.profileSpeed = (ctx.profileSpeed ?? 0) + 1;
-      const unlocksChalice = chalice && boss === BLOOD_CHALICE_SLAYER.boss && level + 1 === BLOOD_CHALICE_SLAYER.level;
-      if (unlocksChalice) changes.bloodChalice = true;
-      tryCtx(`${titleCase(boss)} Slayer ${level} → ${level + 1}${unlocksChalice ? ' (enable Handy Blood Chalice)' : ''}`, changes);
+      const unlocked = switches.filter((t) => t.slayer.boss === boss && t.slayer.level === level + 1);
+      if (unlocked.length) Object.assign(changes, enable(unlocked));
+      tryCtx(`${titleCase(boss)} Slayer ${level} → ${level + 1}${unlocked.length ? ` (enable ${unlocked.map((t) => t.name).join(' and ')})` : ''}`, changes);
     }
   }
   const p = ctx.profileStats;
@@ -1600,6 +1602,15 @@ export function profileUpgrades(loadout, ctx, weights, prices = null) {
       tryCtx(`Max ${c.name} collection (${c.amount.toLocaleString('en-US')} / ${c.max.toLocaleString('en-US')}; The One: +${per} strength)`,
         { collections: { ...ctx.collections, maxed: ctx.collections.maxed + 1 } });
     }
+  }
+  // Blood God Crest and Sigil: the kills for the next digit on their counter.
+  for (const item of loadout.accessories.values()) {
+    const digits = killDigits(item);
+    const strength = ITEM_STATS[item.id]?.perKillDigit?.strength;
+    if (!strength || digits >= KILL_DIGIT_CAP) continue;
+    const kills = 10 ** digits;
+    tryLoadout(`${cleanName(item.name ?? item.id)}: ${kills.toLocaleString('en-US')} kill${kills === 1 ? '' : 's'} (+${strength} strength)`,
+      { ...loadout, accessories: new Map(loadout.accessories).set(item.id, { ...item, kills }) });
   }
   // Quest accessories (soulbound): free ones (no price) and ones an NPC sells for coins (the cost is in the label).
   // Only the ones that raise accessory (magical) power. In an upgrade chain, only the next tier that does (a

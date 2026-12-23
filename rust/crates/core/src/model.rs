@@ -201,6 +201,9 @@ pub struct ItemState {
     pub floor: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stat_boost: Option<f64>,
+    /// The item's own kill counter (Blood God Crest and Sigil); `None` on a bought one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kills: Option<f64>,
     /// Set by the planner on a dual-wielded weapon.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub dual_wield: bool,
