@@ -329,7 +329,7 @@ fn overwrites(later: &FxHashSet<String>, earlier: &FxHashSet<String>) -> bool {
     false
 }
 
-/// JS `replacedSoon(steps)`: labels of steps overwritten within `REPLACED_SOON_COINS` that add little.
+/// JS `replacedSoon(steps)`: keys of the steps overwritten within `REPLACED_SOON_COINS` that add little.
 fn replaced_soon(steps: &[GStep]) -> Vec<String> {
     let mut out = Vec::new();
     for i in 0..steps.len() {
@@ -343,7 +343,7 @@ fn replaced_soon(steps: &[GStep]) -> Vec<String> {
                 break;
             }
             if overwrites(&steps[j].facts, &steps[i].facts) {
-                out.push(steps[i].label.clone());
+                out.push(steps[i].choice.key.clone());
                 break;
             }
         }
@@ -389,6 +389,7 @@ fn score_edits(ev: &Evaluator<'_>, evm: &Evaluator<'_>, l: &Loadout, current: &E
 
 /// An armor bundle (JS `armorBundles` entry): several armor buys as one step.
 struct Bundle {
+    key: String,
     label: String,
     cost: f64,
     source: String,
@@ -431,6 +432,7 @@ fn armor_bundles(ups: &[crate::candidates::Candidate], singles: &[(usize, f64)])
             if picked.len() < 2 {
                 return;
             }
+            let key = format!("bundle/{}", picked.iter().map(|&p| &*ups[p].key).collect::<Vec<_>>().join("+"));
             let label = format!("Armor bundle: {}", picked.iter().map(|&p| &*ups[p].label).collect::<Vec<_>>().join("; "));
             let mut cost = 0.0;
             for &p in picked.iter() {
@@ -445,6 +447,7 @@ fn armor_bundles(ups: &[crate::candidates::Candidate], singles: &[(usize, f64)])
                 }
             }
             out.push(Bundle {
+                key,
                 label,
                 cost,
                 source: sources.join("+"),
@@ -474,6 +477,7 @@ fn armor_bundles(ups: &[crate::candidates::Candidate], singles: &[(usize, f64)])
 
 /// A scored candidate kept in a state (JS `light(...)` result).
 struct Cand {
+    key: String,
     label: String,
     cost: f64,
     source: String,
@@ -544,7 +548,7 @@ struct Greedy {
 }
 
 fn allowed(cand: &Cand, spend: &HashMap<String, f64>, doomed: &FxHashSet<String>, banned: &FxHashSet<String>, low_floor: bool) -> bool {
-    if banned.contains(&cand.label) {
+    if banned.contains(&cand.key) {
         return false;
     }
     !cand.changes.iter().any(|c| {
@@ -598,7 +602,7 @@ impl<'a> Planner<'a> {
             .enumerate()
             .with_min_len(16)
             .filter_map(|(i, up)| {
-                if !(up.cost > 0.0) || banned.contains(&*up.label) {
+                if !(up.cost > 0.0) || banned.contains(&*up.key) {
                     return None;
                 }
                 score_edits(&ev, &evm, &loadout, &current, i, &[&up.edit], up.repick == Some(true), up.armor_slot.is_some())
@@ -610,7 +614,7 @@ impl<'a> Planner<'a> {
             .par_iter()
             .enumerate()
             .filter_map(|(i, b)| {
-                if !(b.cost > 0.0) || banned.contains(&b.label) {
+                if !(b.cost > 0.0) || banned.contains(&b.key) {
                     return None;
                 }
                 let edits: Vec<&Edit> = b.picks.iter().map(|&p| &ups[p].edit).collect();
@@ -621,6 +625,7 @@ impl<'a> Planner<'a> {
         for s in scored.iter().filter(|x| !x.shortlist_only) {
             let up = &ups[s.index];
             out.push(Arc::new(Cand {
+                key: up.key.to_string(),
                 label: up.label.to_string(),
                 cost: up.cost,
                 source: up.source.to_string(),
@@ -636,6 +641,7 @@ impl<'a> Planner<'a> {
         for s in bundle_scored.iter().filter(|x| !x.shortlist_only) {
             let b = &bundles[s.index];
             out.push(Arc::new(Cand {
+                key: b.key.clone(),
                 label: b.label.clone(),
                 cost: b.cost,
                 source: b.source.clone(),
@@ -872,7 +878,7 @@ pub fn plan_upgrades(
     // overwritten within 10M coins. Each round resumes from the first step the new rules reject.
     for _ in 0..REPLAN_ROUNDS {
         let fresh_pieces: Vec<String> = plan.overspent.iter().filter(|k| !p.doomed.contains(*k)).cloned().collect();
-        let fresh_steps: Vec<String> = replaced_soon(&plan.steps).into_iter().filter(|l| !p.banned.contains(l)).collect();
+        let fresh_steps: Vec<String> = replaced_soon(&plan.steps).into_iter().filter(|k| !p.banned.contains(k)).collect();
         if fresh_pieces.is_empty() && fresh_steps.is_empty() {
             break;
         }

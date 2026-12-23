@@ -47,6 +47,7 @@ Discord bot (`/dps archer|berserker|mage`) for Hypixel SkyBlock M7. It reads a p
 
 ## Planner rules
 
+- Every upgrade has a `key` (kind, slot, item id, gem slot, level) that no other one in the list shares. Steps are banned by key, never by label, so labels are free to change.
 - If an item will later be replaced, do not put many coins into it (25M doomed cap per replaced piece). Replacing early items is fine.
 - Floor-scaled dungeon drops are priced from fully boosted (50%) listings at the highest floor the player can enter: c36+ F10, c34-35 F9, c32-33 F8. Drops below F10 follow the 25M cap.
 - Archer and Berserker at cata 36+: Skeleton Master Chestplate is the only chestplate (infinite arrows), unless the reply's "Skeleton Master chest" button is turned off. Necron's legs and boots should win the other slots.

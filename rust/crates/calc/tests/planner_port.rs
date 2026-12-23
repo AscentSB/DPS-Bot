@@ -849,6 +849,61 @@ fn power_bonuses() {
 }
 
 #[test]
+fn upgrade_keys_are_unique_and_labels_tell_look_alikes_apart() {
+    let slot = |ty: &str, coins: f64| json!({"slot_type":ty,"costs":[{"type":"COINS","coins":coins}]});
+    let belt = |id: &str| json!({"id":id,"name":"Adaptive Belt","category":"BELT","tier":"EPIC","dungeon_item":true,"stats":{"STRENGTH":5}});
+    let with_slots = |id: &str, slots: Value| {
+        let mut v = serde_json::to_value(&base_resource()[id]).unwrap();
+        v["gemstone_slots"] = slots;
+        v
+    };
+    let res = with_items(
+        &base_resource(),
+        vec![
+            with_slots("HYPERION", json!([slot("SAPPHIRE", 1e5), slot("COMBAT", 2e5)])),
+            with_slots("GIANTS_SWORD", json!([slot("SAPPHIRE", 1e5), slot("SAPPHIRE", 2e5)])),
+            belt("ADAPTIVE_BELT"),
+            belt("STARRED_ADAPTIVE_BELT"),
+        ],
+    );
+    let mut prices = dps_core::model::PriceTables::default();
+    for id in ["ADAPTIVE_BELT", "STARRED_ADAPTIVE_BELT", "FLAWLESS_SAPPHIRE_GEM", "FLAWLESS_JASPER_GEM", "HOT_POTATO_BOOK", "FIRST_MASTER_STAR"] {
+        prices.bazaar.insert(id.into(), 1e6);
+    }
+    let ups = |weapon: &str| {
+        let mut ctx = mk_ctx(Class::Mage, 50.0, &res, |i| i.mage_level = 50.0);
+        let w = weights(Class::Mage);
+        let mut model = Model::new(&ctx);
+        let member = dps_core::model::Member { items: vec![new_it(&res, weapon)], cata_level: 50, mage_level: 50, ..Default::default() };
+        let l = build_loadout(&mut model, &mut ctx, w, &member);
+        CandidateGen::new().available_upgrades(&mut model, &ctx, w, &prices, &l)
+    };
+    for (weapon, labels) in [
+        (
+            "HYPERION",
+            vec![
+                "Buy Adaptive Belt",
+                "Buy fragged Adaptive Belt",
+                "Flawless Sapphire in Hyperion (unlock Sapphire slot)",
+                "Flawless Sapphire in Hyperion (unlock Combat slot)",
+                "Flawless Jasper in Hyperion (unlock slot)",
+            ],
+        ),
+        (
+            "GIANTS_SWORD",
+            vec!["Flawless Sapphire in Giant's Sword (unlock slot 1)", "Flawless Sapphire in Giant's Sword (unlock slot 2)"],
+        ),
+    ] {
+        let list = ups(weapon);
+        let keys: std::collections::HashSet<&str> = list.iter().map(|c| &*c.key).collect();
+        assert_eq!(keys.len(), list.len());
+        for label in labels {
+            assert_eq!(list.iter().filter(|c| &*c.label == label).count(), 1, "{label}");
+        }
+    }
+}
+
+#[test]
 fn one_boss_picked_means_one_gear_set() {
     let res = res();
     let run = |target: Option<Target>| {

@@ -465,6 +465,11 @@ function npcNote(parts, prices, resource) {
   return ` (${buys.map((b) => `${cleanName(resource.get(b.id)?.name ?? b.id)} from ${b.npc}`).join(', ')})`;
 }
 
+// An item's name in a "Buy" label. A fragged item has the same name as the plain one, so it says which one it is.
+function buyName(id, resource) {
+  return `${id.startsWith('STARRED_') ? 'fragged ' : ''}${cleanName(resource.get(id)?.name ?? id)}`;
+}
+
 function hasDpsStats(stats) {
   return DPS_STATS.some((k) => stats?.[k]);
 }
@@ -614,9 +619,11 @@ export function availableUpgrades(loadout, ctx, prices) {
   const ups = [];
   const { resource, cls } = ctx;
   const enrichKind = cheapestEnrichment(prices);
-  const push = (label, parts, apply, extra = {}) => {
+  // key: what the step is (kind, slot, item id, gem slot, level, ...), whatever its label says. No two steps in one list
+  // share a key, and the planner bans steps by it.
+  const push = (key, label, parts, apply, extra = {}) => {
     const p = priceParts(parts, prices);
-    if (p) ups.push({ label: label + npcNote(parts, prices, resource), ...p, apply, ...extra });
+    if (p) ups.push({ key, label: label + npcNote(parts, prices, resource), ...p, apply, ...extra });
   };
 
   for (const item of upgradableItems(loadout)) {
@@ -625,9 +632,10 @@ export function availableUpgrades(loadout, ctx, prices) {
     const isAccessory = item.category === ACCESSORY_CATEGORY;
     const weaponLike = isWeaponCategory(item.category) && (item === loadout.weapon || item === loadout.rag || item === loadout.dragonGear?.weapon);
     // A dual-wielded weapon has a second copy, so every upgrade on it is bought twice.
-    const pushItem = item.dualWield
-      ? (label, parts, apply, extra) => push(`${label} (both copies)`, parts.map((x) => (x.coins ? { coins: 2 * x.coins } : { ...x, qty: 2 * (x.qty ?? 1) })), apply, extra)
-      : push;
+    const itemKey = `${slot}/${item.id}`;
+    const pushItem = (key, label, parts, apply, extra) => (item.dualWield
+      ? push(`${itemKey}/${key}`, `${label} (both copies)`, parts.map((x) => (x.coins ? { coins: 2 * x.coins } : { ...x, qty: 2 * (x.qty ?? 1) })), apply, extra)
+      : push(`${itemKey}/${key}`, label, parts, apply, extra));
 
     // Dual wield (LCM): a second copy of a Prosecute Hyperion / Dark Claymore with Execute, swapped in once the boss
     // is low. Priced as the full first copy; counted as DUAL_WIELD_ADDITIVE more additive damage on average.
@@ -643,7 +651,7 @@ export function availableUpgrades(loadout, ctx, prices) {
       const copy = { ...item, enchants: { ...enchants, [key]: level } };
       const ultName = ENCHANTS[key].name ?? titleCase(key.replace(/^ultimate_/, ''));
       if (enchantParts(key, level, 0, prices)) {
-        push(`${want.toUpperCase()} Hyperion: a second ${name} like yours with ${ultName} ${roman(level)} (yours stays the ${kind.toUpperCase()} one)`,
+        push(`${itemKey}/otherHyperion`, `${want.toUpperCase()} Hyperion: a second ${name} like yours with ${ultName} ${roman(level)} (yours stays the ${kind.toUpperCase()} one)`,
           [{ id: item.id }, ...copyParts(copy, prices)], (l) => replaceItem(l, item, copy), { group: `${slot}:otherHyperion` });
       }
     }
@@ -658,7 +666,7 @@ export function availableUpgrades(loadout, ctx, prices) {
       const parts = conv ? conv.parts : [{ id: item.id }, ...copyParts(item, prices)];
       const label = !conv ? `Dual wield ${name}: a second copy with Execute in place of Prosecute`
         : `Dual wield ${name}: your spare one with Execute in place of Prosecute${conv.names.length ? ` + ${conv.names.join(', ')}` : ' (nothing missing)'}`;
-      push(label, parts.length ? parts : [{ coins: 1 }],
+      push(`${itemKey}/dualwield`, label, parts.length ? parts : [{ coins: 1 }],
         (l) => { const next = replaceItem(l, item, { ...item, dualWield: true }); if (spare) next.spareBlades = next.spareBlades.filter((b) => b !== spare); return next; },
         { group: `${slot}:dualwield` });
     }
@@ -667,10 +675,10 @@ export function availableUpgrades(loadout, ctx, prices) {
     if (!isAccessory && ctx.floorMode !== 'normal' && isDungeon(item, resource) && (item.stars ?? 0) >= MAX_STARS && item.masterStars < MAX_MASTER_STARS) {
       if (ctx.upgradeMode === 'max') {
         const parts = MASTER_STAR_IDS.slice(item.masterStars, MAX_MASTER_STARS).map((id) => ({ id }));
-        pushItem(`${parts.length > 1 ? `${ordinal(item.masterStars + 1)}–${ordinal(MAX_MASTER_STARS)} Master Stars` : `${ordinal(MAX_MASTER_STARS)} Master Star`} on ${name}`, parts,
+        pushItem(`masterStar:${MAX_MASTER_STARS}`, `${parts.length > 1 ? `${ordinal(item.masterStars + 1)}–${ordinal(MAX_MASTER_STARS)} Master Stars` : `${ordinal(MAX_MASTER_STARS)} Master Star`} on ${name}`, parts,
           (l) => replaceItem(l, item, { ...item, masterStars: MAX_MASTER_STARS }));
       } else {
-        pushItem(`${ordinal(item.masterStars + 1)} Master Star on ${name}`, [{ id: MASTER_STAR_IDS[item.masterStars] }],
+        pushItem(`masterStar:${item.masterStars + 1}`, `${ordinal(item.masterStars + 1)} Master Star on ${name}`, [{ id: MASTER_STAR_IDS[item.masterStars] }],
           (l) => replaceItem(l, item, { ...item, masterStars: item.masterStars + 1 }));
       }
     }
@@ -694,7 +702,7 @@ export function availableUpgrades(loadout, ctx, prices) {
           const label = `${ench.name ?? titleCase(key.replace(/^ultimate_/, ''))} ${roman(level)} on ${name}${replaced.length ? ` (replaces ${replaced.join(', ')})` : ''}`;
           const way = enchantParts(key, level, current, prices);
           if (!way) continue;
-          pushItem(way.note ? `${label} (${way.note})` : label, way.parts, (l) => {
+          pushItem(`enchant:${key}:${level}`, way.note ? `${label} (${way.note})` : label, way.parts, (l) => {
             const enchants = { ...item.enchants, [key]: level };
             for (const c of ench.conflicts ?? []) delete enchants[c];
             return replaceItem(l, item, { ...item, enchants });
@@ -708,21 +716,21 @@ export function availableUpgrades(loadout, ctx, prices) {
       const hpb = item.hpb ?? 0;
       if (hpb < HOT_POTATO.max) {
         const n = HOT_POTATO.max - hpb;
-        pushItem(`${n} Hot Potato Book${n > 1 ? 's' : ''} on ${name}`, [{ id: HOT_POTATO.id, qty: n }],
+        pushItem(`potato:${HOT_POTATO.max}`, `${n} Hot Potato Book${n > 1 ? 's' : ''} on ${name}`, [{ id: HOT_POTATO.id, qty: n }],
           (l) => replaceItem(l, item, { ...item, hpb: HOT_POTATO.max }));
       } else if (hpb < HOT_POTATO.max + FUMING_POTATO.max) {
         const n = HOT_POTATO.max + FUMING_POTATO.max - hpb;
-        pushItem(`${n} Fuming Potato Book${n > 1 ? 's' : ''} on ${name}`, [{ id: FUMING_POTATO.id, qty: n }],
+        pushItem(`potato:${HOT_POTATO.max + FUMING_POTATO.max}`, `${n} Fuming Potato Book${n > 1 ? 's' : ''} on ${name}`, [{ id: FUMING_POTATO.id, qty: n }],
           (l) => replaceItem(l, item, { ...item, hpb: HOT_POTATO.max + FUMING_POTATO.max }));
       }
-      if (!item.artOfWar) pushItem(`The Art of War on ${name}`, [{ id: ART_OF_WAR.id }], (l) => replaceItem(l, item, { ...item, artOfWar: true }));
+      if (!item.artOfWar) pushItem('artOfWar', `The Art of War on ${name}`, [{ id: ART_OF_WAR.id }], (l) => replaceItem(l, item, { ...item, artOfWar: true }));
     }
 
     // Fragging: base dungeon item + 8 boss fragments -> STARRED_ version (keeps its upgrades).
     const frag = FRAGGED[item.id];
     if (frag && resource.has(frag.id)) {
       const info = resource.get(frag.id);
-      pushItem(`Frag ${name} (${frag.parts.map((p) => `${p.qty} ${titleCase(p.id.toLowerCase())}${p.qty > 1 ? 's' : ''}`).join(', ')})`, frag.parts,
+      pushItem(`into:${frag.id}`, `Frag ${name} (${frag.parts.map((p) => `${p.qty} ${titleCase(p.id.toLowerCase())}${p.qty > 1 ? 's' : ''}`).join(', ')})`, frag.parts,
         (l) => replaceItem(l, item, { ...item, id: frag.id, name: cleanName(info.name ?? item.name), category: info.category ?? item.category, baseRarity: info.tier ?? item.baseRarity }));
     }
 
@@ -730,12 +738,12 @@ export function availableUpgrades(loadout, ctx, prices) {
     for (const up of ITEM_UPGRADES[item.id] ?? []) {
       const info = resource.get(up.id);
       if (!info || loadout.owned.has(up.id) || excludedItem(up.id, ctx) || !meetsRequirements(info, ctx.player)) continue;
-      pushItem(`Upgrade ${name} into ${cleanName(info.name ?? up.id)} (${up.parts.map((p) => `${p.qty} ${titleCase(p.id.toLowerCase())}${p.qty > 1 ? 's' : ''}`).join(', ')})`, up.parts,
+      pushItem(`into:${up.id}`, `Upgrade ${name} into ${cleanName(info.name ?? up.id)} (${up.parts.map((p) => `${p.qty} ${titleCase(p.id.toLowerCase())}${p.qty > 1 ? 's' : ''}`).join(', ')})`, up.parts,
         (l) => replaceItem(l, item, { ...item, id: up.id, name: cleanName(info.name ?? item.name), category: info.category ?? item.category, baseRarity: dropBaseRarity(up.id, resource) }));
     }
 
     // Recombobulator.
-    if (canRecomb(item, resource)) pushItem(`Recombobulate ${name}`, [{ id: RECOMBOBULATOR_ID }], (l) => replaceItem(l, item, { ...item, recomb: true }));
+    if (canRecomb(item, resource)) pushItem('recomb', `Recombobulate ${name}`, [{ id: RECOMBOBULATOR_ID }], (l) => replaceItem(l, item, { ...item, recomb: true }));
 
     // Reforges: stones, and blacksmith reforges (random rolls, priced as the average number of rolls).
     if (!isAccessory) {
@@ -743,20 +751,20 @@ export function availableUpgrades(loadout, ctx, prices) {
       for (const [key, reforge] of Object.entries(allReforges())) {
         if (!reforgeAllowed(key, reforge, item, ctx) || !hasDpsStats(reforge.stats?.[rarity]) && !reforge.cataStat) continue;
         if (getReforge(item.reforge) === reforge) continue;
-        pushItem(`${reforge.name} reforge on ${name}${reforge.stone ? '' : ' (blacksmith)'}`, reforgeCost(reforge, item),
+        pushItem(`reforge:${key}`, `${reforge.name} reforge on ${name}${reforge.stone ? '' : ' (blacksmith)'}`, reforgeCost(reforge, item),
           (l) => replaceItem(l, item, { ...item, reforge: key }), { group: `${slot}:reforge` });
       }
     }
 
     // Gemstones.
     for (const up of gemUpgrades(item, ctx)) {
-      pushItem(`${titleCase(up.quality.toLowerCase())} ${titleCase(up.gem.toLowerCase())} in ${name}${up.unlock ? ' (unlock slot)' : ''}`,
+      pushItem(`gem:${up.slotKey}:${up.gem}:${up.quality}`, `${titleCase(up.quality.toLowerCase())} ${titleCase(up.gem.toLowerCase())} in ${name}${up.unlock ? ` (unlock ${up.slotName})` : ''}`,
         up.parts, (l) => replaceItem(l, item, up.apply(item)), { group: `${slot}:gem:${up.slotKey}` });
     }
 
     // Enrichments on Legendary+ accessories: +1 tuning point each, any kind, so only the cheapest is offered.
     if (isAccessory && !item.enrichment && enrichKind && ENRICHABLE_RARITIES.includes(itemRarity(item))) {
-      pushItem(`${enrichmentName(enrichKind)} Enrichment on ${name} (+1 tuning point)`, [{ id: ENRICHMENTS[enrichKind].id }],
+      pushItem('enrich', `${enrichmentName(enrichKind)} Enrichment on ${name} (+1 tuning point)`, [{ id: ENRICHMENTS[enrichKind].id }],
         (l) => replaceItem(l, item, { ...item, enrichment: enrichKind }), { group: `${slot}:enrich` });
     }
   }
@@ -764,7 +772,9 @@ export function availableUpgrades(loadout, ctx, prices) {
   // Spare blades you own: made into the boss weapon (when it is a different blade) or the Mage dragon-set weapon, for
   // only the upgrades they lack compared with the weapon they copy.
   if (!isRcm(ctx)) {
+    const seen = {};
     for (const spare of loadout.spareBlades ?? []) {
+      const nth = seen[spare.id] = (seen[spare.id] ?? 0) + 1;
       if (!CLASS_WEAPON_CATEGORIES[cls].includes(spare.category)) continue;
       const spareName = cleanName(spare.name ?? resource.get(spare.id)?.name ?? spare.id);
       const targets = [];
@@ -773,7 +783,7 @@ export function availableUpgrades(loadout, ctx, prices) {
       for (const [set, src] of targets) {
         const { item, parts } = convertParts(spare, src, prices);
         if (!sameHyperionKind(spare, item)) continue;
-        push(`Use your spare ${spareName}${set === 'dragon' ? ' as the dragon-set weapon' : ' as the boss weapon'} with ${cleanName(src.name ?? src.id)}'s upgrades (missing ones only)`,
+        push(`spare/${set}/${spare.id}/${nth}`, `Use your spare ${spareName}${set === 'dragon' ? ' as the dragon-set weapon' : ' as the boss weapon'} with ${cleanName(src.name ?? src.id)}'s upgrades (missing ones only)`,
           parts.length ? parts : [{ coins: 1 }], (l) => {
             const next = cloneLoadout(l);
             next.spareBlades = next.spareBlades.filter((b) => b !== spare);
@@ -851,8 +861,9 @@ export function availableUpgrades(loadout, ctx, prices) {
       const freeUp = FREE_UPGRADES[id];
       const fromName = freeUp && cleanName(resource.get(freeUp.from)?.name ?? freeUp.from);
       const parts = [...(free ? [{ coins: 1 }] : freeUp ? [{ coins: 1 }, ...freeUp.parts] : [{ id: buyPriceId(id, resource, ctx.cataLevel) }]), ...(reforge ? reforgeCost(reforge, base) : [])];
+      const itemName = buyName(id, resource);
       const labels = [`${freeUp ? `Claim ${fromName} (${FREE_ITEMS[freeUp.from]}) and upgrade it into ${cleanName(info.name ?? id)} (${freeUp.parts.map((x) => `${x.qty} ${titleCase(x.id.toLowerCase())}${x.qty > 1 ? 's' : ''}`).join(', ')})`
-        : `${free ? 'Claim' : 'Buy'} ${cleanName(info.name ?? id)}${free ? ` (${free})` : ''}`}${set === 'dragon' ? ' (dragon set)'
+        : `${free ? 'Claim' : 'Buy'} ${itemName}${free ? ` (${free})` : ''}`}${set === 'dragon' ? ' (dragon set)'
         : set === 'wither' ? ` (for withers, keep ${cleanName(mainItem(loadout, slot).name ?? mainItem(loadout, slot).id)} for dragons)` : ''}`,
       ...(reforge ? [`${reforge.name} reforge`] : [])];
       // RCM: a bought blade comes with the 3 Wither scrolls.
@@ -906,7 +917,8 @@ export function availableUpgrades(loadout, ctx, prices) {
         }
       }
       if (extra.enrichment) { parts.push({ id: ENRICHMENTS[extra.enrichment].id }); labels.push(`${enrichmentName(extra.enrichment)} Enrichment`); }
-      push(labels.join(' + '), parts, (l) => {
+      const key = ['buy', set, id, reforgeKeyName ?? '-', extra.recomb ? 'recomb' : '-', extra.gems ? 'gems' : '-', extra.copy ?? '-', extra.enrichment ? 'enrich' : '-'].join('/');
+      push(key, labels.join(' + '), parts, (l) => {
       const next = cloneLoadout(l);
       const item = { ...base, recomb: Boolean(extra.recomb), enrichment: extra.enrichment ?? null };
       next.owned.add(id);
@@ -946,7 +958,7 @@ export function availableUpgrades(loadout, ctx, prices) {
     if (info.category !== 'BOOTS' || loadout.owned.has(id) || !meetsRequirements(info, ctx.player)) continue;
     const boots = newItem(id, resource);
     if (bootsSpeed(boots, ctx) <= clearSpeed) continue;
-    push(`Buy ${cleanName(info.name ?? id)} (clear boots for speed)`, [{ id: buyPriceId(id, resource, ctx.cataLevel) }],
+    push(`buy/clearBoots/${id}`, `Buy ${buyName(id, resource)} (clear boots for speed)`, [{ id: buyPriceId(id, resource, ctx.cataLevel) }],
       (l) => { const next = cloneLoadout(l); next.owned.add(id); next.clearBoots = boots; return next; }, { group: 'buy:clearBoots' });
   }
 
@@ -959,20 +971,20 @@ export function availableUpgrades(loadout, ctx, prices) {
     if (current >= SHARD_MAX_LEVEL) continue;
     const cum = SHARDS_CUMULATIVE[shard.rarity];
     const qty = cum[SHARD_MAX_LEVEL - 1] - (current ? cum[current - 1] : 0);
-    push(`${shard.name} Shard → level ${SHARD_MAX_LEVEL} (${qty} shards)`, [{ id: `SHARD_${id}`, qty }],
+    push(`shard/${id}`, `${shard.name} Shard → level ${SHARD_MAX_LEVEL} (${qty} shards)`, [{ id: `SHARD_${id}`, qty }],
       (l) => ({ ...cloneLoadout(l), shards: { ...l.shards, [id]: SHARD_MAX_LEVEL } }));
   }
 
   // Golden Dragon's Legendary Treasure: 1M more coins in the bank (+0.25% damage), up to 1B. The planner merges
   // deposits made back to back into one step.
   if (loadout.pets.some((pet) => pet.type === 'GOLDEN_DRAGON') && (loadout.bank ?? 0) < GOLDEN_DRAGON_BANK_CAP) {
-    push(BANK_LABEL, [{ coins: BANK_STEP }], depositBank, { bank: true });
+    push('bank', BANK_LABEL, [{ coins: BANK_STEP }], depositBank, { bank: true });
   }
 
   // Power stones: learn a new power at Maxwell and switch to it.
   for (const [power, stone] of Object.entries(POWER_STONES)) {
     if (loadout.unlockedPowers?.has(power) || !POWERS[power]) continue;
-    push(`Learn ${titleCase(power)} power (${POWER_STONES_TO_LEARN} ${cleanName(resource.get(stone)?.name ?? stone)})`, [{ id: stone, qty: POWER_STONES_TO_LEARN }], (l) => {
+    push(`power/${power}`, `Learn ${titleCase(power)} power (${POWER_STONES_TO_LEARN} ${cleanName(resource.get(stone)?.name ?? stone)})`, [{ id: stone, qty: POWER_STONES_TO_LEARN }], (l) => {
       const next = cloneLoadout(l);
       next.unlockedPowers.add(power);
       next.power = power;
@@ -985,7 +997,7 @@ export function availableUpgrades(loadout, ctx, prices) {
   const scrollTargets = ctx.mode === 'rcm' && cls === 'mage' ? [loadout.weapon] : [loadout.weapon, loadout.dragonGear?.weapon];
   for (const blade of scrollTargets.filter((b) => b && WITHER_IMPACT_WEAPONS.includes(b.id) && !hasWitherImpact(b))) {
     const missing = WITHER_SCROLLS.filter((x) => !(blade.scrolls ?? []).includes(x));
-    push(`${missing.map((x) => SCROLL_NAMES[x]).join(', ')} on ${cleanName(blade.name ?? blade.id)}${ctx.mode === 'rcm' ? '' : ' (Shadow Assassin Cloak ability)'}`, missing.map((x) => ({ id: x })), (l) => {
+    push(`scrolls/${blade === loadout.weapon ? 'main' : 'dragon'}/${blade.id}`, `${missing.map((x) => SCROLL_NAMES[x]).join(', ')} on ${cleanName(blade.name ?? blade.id)}${ctx.mode === 'rcm' ? '' : ' (Shadow Assassin Cloak ability)'}`, missing.map((x) => ({ id: x })), (l) => {
       const done = { ...blade, scrolls: [...new Set([...(blade.scrolls ?? []), ...WITHER_SCROLLS])] };
       const next = replaceItem(l, blade, done);
       next.blades = (next.blades ?? []).map((b) => (b === blade ? done : b));
@@ -1005,7 +1017,7 @@ export function availableUpgrades(loadout, ctx, prices) {
     const pet = { type, tier, heldItem: null };
     if (!dpsPets([pet], ctx).length) continue;
     const petName = titleCase(type.toLowerCase());
-    const buyPet = (p, label, parts) => push(label, parts,
+    const buyPet = (p, label, parts) => push(`pet/${p.type}/${p.tier}/${p.heldItem ?? '-'}`, label, parts,
       (l) => { const next = cloneLoadout(l); next.pets.push(p); return selectPet(next, ctx, ctx.weights ?? weightsFor(cls, null, ctx.mode, ctx.floorMode)); }, { group: 'pet' });
     buyPet(pet, `Buy ${petName} Pet (${titleCase(tier.toLowerCase())}, level ${maxPetLevel(type)})`, [{ id: `PET_${type}_${tier}_MAX` }]);
     // Also bundled with each pet item that raises its stats, so a pet is not judged without the item it will get.
@@ -1028,11 +1040,12 @@ export function availableUpgrades(loadout, ctx, prices) {
   // Pet items for each active pet (the wither and dragon pets).
   for (const active of new Set(Object.values(loadout.activePets ?? {}).filter(Boolean))) {
     const before = petStats(active, ctx.petProfile).stats;
+    const activeKey = `${active.type}/${active.tier}/${active.heldItem ?? '-'}`;
     for (const [itemId, item] of Object.entries(PET_ITEMS)) {
       if (active.heldItem === itemId) continue;
       const after = petStats({ ...active, heldItem: itemId }, ctx.petProfile).stats;
       if (!PET_ITEM_STATS.some((k) => (after[k] ?? 0) > (before[k] ?? 0))) continue;
-      push(`${item.name} on ${titleCase(active.type.toLowerCase())} Pet`, [{ id: itemId }], (l) => {
+      push(`petitem/${activeKey}/${itemId}`, `${item.name} on ${titleCase(active.type.toLowerCase())} Pet`, [{ id: itemId }], (l) => {
         const next = cloneLoadout(l);
         const pet = { ...active, heldItem: itemId };
         next.pets = next.pets.map((p) => (p === active ? pet : p));
@@ -1047,7 +1060,7 @@ export function availableUpgrades(loadout, ctx, prices) {
       const level = maxPetLevel(active.type);
       const katParts = [{ coins: Math.round(kat.coins * (1 - KAT_LEVEL_DISCOUNT * level)) }, ...kat.items, { id: KAT_FLOWER_ID }];
       for (const [itemId, item] of Object.entries(PET_ITEMS)) {
-        push(`Kat upgrade ${titleCase(active.type.toLowerCase())} Pet to ${titleCase(kat.to.toLowerCase())} + ${item.name}`, [...katParts, { id: itemId }], (l) => {
+        push(`kat/${activeKey}/${itemId}`, `Kat upgrade ${titleCase(active.type.toLowerCase())} Pet to ${titleCase(kat.to.toLowerCase())} + ${item.name}`, [...katParts, { id: itemId }], (l) => {
           const next = cloneLoadout(l);
           const pet = { ...active, tier: kat.to, heldItem: itemId };
           next.pets = next.pets.map((p) => (p === active ? pet : p));
@@ -1065,7 +1078,7 @@ export function availableUpgrades(loadout, ctx, prices) {
       const current = loadout.perks?.[key] ?? 0;
       for (let level = ctx.upgradeMode === 'max' ? Math.max(current + 1, perk.costs.length) : current + 1; level <= perk.costs.length; level++) {
         const qty = perk.costs.slice(current, level).reduce((a, b) => a + b, 0);
-        push(`${perk.name} ${roman(level)} (${qty.toLocaleString('en-US')} ${titleCase(perk.essence.toLowerCase())} Essence)`,
+        push(`perk/${key}/${level}`, `${perk.name} ${roman(level)} (${qty.toLocaleString('en-US')} ${titleCase(perk.essence.toLowerCase())} Essence)`,
           [{ id: `ESSENCE_${perk.essence}`, qty }],
           (l) => ({ ...cloneLoadout(l), perks: { ...l.perks, [key]: level } }), { group: `perk:${key}` });
       }
@@ -1078,7 +1091,7 @@ export function availableUpgrades(loadout, ctx, prices) {
     if (entry.classes && !entry.classes.includes(cls)) continue;
     if (entry.requires && !loadout.extras.has(entry.requires)) continue;
     if (entry.cost.some((part) => !meetsRequirements(resource.get(part.id), ctx.player))) continue;
-    push(entry.name + (entry.owned ? '' : ' (?)'), entry.cost,
+    push(`extra/${entry.key}`, entry.name + (entry.owned ? '' : ' (?)'), entry.cost,
       (l) => { const next = cloneLoadout(l); next.extras.add(entry.key); return next; },
       { unverified: !entry.owned, group: entry.group && `extra:${entry.group}` });
   }
@@ -1159,13 +1172,24 @@ function fillGems(item, ctx, prices) {
   return { gems, parts, label: `${[...names].join(', ')} gems` };
 }
 
+// The slot a gem goes in, for the label of a step that unlocks it: just "slot" when the item has one slot for that gem,
+// else its type ("Combat slot"), its number when they are all the same type ("slot 2"), or both.
+function gemSlotName(slots, i, gem) {
+  const fits = slots.map((s, j) => ({ type: s.slot_type, j })).filter((s) => (SLOT_GEMS[s.type] ?? [s.type]).includes(gem));
+  if (fits.length < 2) return 'slot';
+  const type = slots[i].slot_type;
+  const same = fits.filter((s) => s.type === type);
+  const number = same.length > 1 ? ` ${same.findIndex((s) => s.j === i) + 1}` : '';
+  return `${same.length === fits.length ? '' : `${titleCase(type.toLowerCase())} `}slot${number}`;
+}
+
 function gemUpgrades(item, ctx) {
   const slots = ctx.resource.get(item.id)?.gemstone_slots;
   if (!Array.isArray(slots) || !slots.length) return [];
   const rarity = statRarity(itemRarity(item));
   const counts = {};
   const out = [];
-  for (const slot of slots) {
+  for (const [i, slot] of slots.entries()) {
     const type = slot.slot_type;
     const index = counts[type] = (counts[type] ?? -1) + 1;
     const key = `${type}_${index}`;
@@ -1185,7 +1209,7 @@ function gemUpgrades(item, ctx) {
           }
         }
         out.push({
-          gem, quality, unlock: !unlocked, parts, slotKey: key,
+          gem, quality, unlock: !unlocked, parts, slotKey: key, slotName: gemSlotName(slots, i, gem),
           apply: (it) => ({
             ...it,
             gems: {
@@ -1291,7 +1315,7 @@ function overwrites(later, earlier) {
   return false;
 }
 
-// Steps overwritten within REPLACED_SOON_COINS that add REPLACED_SOON_MIN_GAIN% or less.
+// Keys of the steps overwritten within REPLACED_SOON_COINS that add REPLACED_SOON_MIN_GAIN% or less.
 function replacedSoon(steps) {
   const out = [];
   for (let i = 0; i < steps.length; i++) {
@@ -1300,7 +1324,7 @@ function replacedSoon(steps) {
     for (let j = i + 1; j < steps.length; j++) {
       coins += steps[j].cost;
       if (coins > REPLACED_SOON_COINS) break;
-      if (overwrites(steps[j].facts, steps[i].facts)) { out.push(steps[i].label); break; }
+      if (overwrites(steps[j].facts, steps[i].facts)) { out.push(steps[i].choice.key); break; }
     }
   }
   return out;
@@ -1313,7 +1337,7 @@ export function scoreUpgrades(ups, loadout, current, ctx, weights, banned, part 
   const out = [];
   for (let index = part; index < ups.length; index += parts) {
     const up = ups[index];
-    if (!(up.cost > 0) || skip.has(up.label)) continue;
+    if (!(up.cost > 0) || skip.has(up.key)) continue;
     // A new weapon can change the best pet and power (both free to switch), so one that already adds damage is
     // scored with them re-picked, the same way the step is applied. (Re-picking only ever raises the score; a weapon
     // that loses damage before it is not worth the extra work.)
@@ -1349,6 +1373,7 @@ function armorBundles(singles) {
     if (i === lists.length) {
       if (picked.length < 2) return;
       bundles.push({
+        key: `bundle/${picked.map((u) => u.key).join('+')}`,
         label: `Armor bundle: ${picked.map((u) => u.label).join('; ')}`,
         cost: picked.reduce((sum, u) => sum + u.cost, 0),
         source: [...new Set(picked.flatMap((u) => String(u.source).split('+')))].join('+'),
@@ -1369,7 +1394,7 @@ function armorBundles(singles) {
 // rules.doomed: pieces the plan replaces later, which get under REPLACED_PIECE_BUDGET coins in total (buy +
 // upgrades, carried through Golden -> Diamond and Wither -> Necron's upgrades). A piece is also doomed when it is
 // outclassed: at the plan's last loadout a step that replaces that armor piece still adds damage, so a longer plan
-// would replace it (Skeleton Master Leggings once Necron's Leggings with the same upgrades do more damage). rules.banned: step labels that get
+// would replace it (Skeleton Master Leggings once Necron's Leggings with the same upgrades do more damage). rules.banned: keys of steps that get
 // overwritten too soon. Both only ever remove candidates, so a re-plan (prev) keeps the previous plan up to the
 // first step the rules now reject and resumes there. rules.states caches every distinct loadout's scored
 // candidates by content, so a re-plan that reaches gear it has already scored (often in a different order) reuses
@@ -1380,7 +1405,7 @@ async function greedyPlan(startLoadout, ctx, prices, weights, limit, rules, scor
   // Skeleton Master Chestplate by a floor 10 one), so it is doomed from the start: under the 25M budget, buy included.
   const lowFloor = highestFloor(ctx.cataLevel) < MAX_FLOOR;
   const doomed = (c) => rules.doomed.has(pieceKey(c)) || (lowFloor && isFloorDrop(c.item.id, ctx.resource));
-  const allowed = (cand, spend) => !rules.banned.has(cand.label)
+  const allowed = (cand, spend) => !rules.banned.has(cand.key)
     && !cand.changes.some((c) => doomed(c) && (spend.get(pieceKey(c)) ?? 0) + cand.cost >= REPLACED_PIECE_BUDGET);
 
   // The scored state for a loadout, shared by every loadout with the same content (the candidate list also depends
@@ -1400,8 +1425,8 @@ async function greedyPlan(startLoadout, ctx, prices, weights, limit, rules, scor
     const bundles = armorBundles(scored.filter((x) => ups[x.index].armorSlot).map((x) => ({ up: ups[x.index], gain: x.gain })));
     const bundleScores = scoreUpgrades(bundles, loadout, current, ctx, weights, banned).filter((x) => !x.shortlistOnly);
     const light = (list) => ({ index, changes, gain }) => {
-      const { label, cost, source, unverified, apply, bank, stacksOn } = list[index];
-      return { label, cost, source, unverified, apply, bank, stacksOn, changes, gain, perMillion: gain / (cost / 1_000_000) };
+      const { key, label, cost, source, unverified, apply, bank, stacksOn } = list[index];
+      return { key, label, cost, source, unverified, apply, bank, stacksOn, changes, gain, perMillion: gain / (cost / 1_000_000) };
     };
     return [...scored.filter((x) => !x.shortlistOnly).map(light(ups)), ...bundleScores.map(light(bundles))];
   };
@@ -1489,10 +1514,10 @@ export async function planUpgrades(startLoadout, ctx, prices, weights, limit = M
   // overwritten within 10M coins. Each round resumes from the first step the new rules reject.
   for (let round = 0; round < REPLAN_ROUNDS; round++) {
     const freshPieces = plan.overspent.filter((key) => !rules.doomed.has(key));
-    const freshSteps = replacedSoon(plan.steps).filter((label) => !rules.banned.has(label));
+    const freshSteps = replacedSoon(plan.steps).filter((key) => !rules.banned.has(key));
     if (!freshPieces.length && !freshSteps.length) break;
     for (const key of freshPieces) rules.doomed.add(key);
-    for (const label of freshSteps) rules.banned.add(label);
+    for (const key of freshSteps) rules.banned.add(key);
     plan = await greedyPlan(startLoadout, ctx, prices, weights, limit, rules, scorer, plan, isCancelled);
   }
   const { overspent, ...rest } = plan;

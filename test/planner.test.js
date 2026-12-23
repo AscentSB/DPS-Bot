@@ -184,6 +184,34 @@ test('Berserker: Skeletor boosts the arrows and Barbarian Duke X only the feroci
   close(damage({ SKELETOR: 10 }, true)[0] - fw0, w1 - w0);
 });
 
+test('no two upgrades share a key: fragged items and gem slots get their own key and label, and a ban only hits one', async () => {
+  const { scoreUpgrades } = await import('../src/calc/upgrades.js');
+  const slot = (slot_type, coins) => ({ slot_type, costs: [{ type: 'COINS', coins }] });
+  const res = new Map([...resource,
+    ['HYPERION', { ...resource.get('HYPERION'), gemstone_slots: [slot('SAPPHIRE', 1e5), slot('COMBAT', 2e5)] }],
+    ['POWER_WITHER_LEGGINGS', { ...resource.get('POWER_WITHER_LEGGINGS'), gemstone_slots: [slot('SAPPHIRE', 1e5), slot('SAPPHIRE', 2e5)] }],
+    ...['ADAPTIVE_BELT', 'STARRED_ADAPTIVE_BELT'].map((id) => [id, { id, name: 'Adaptive Belt', category: 'BELT', tier: 'EPIC', dungeon_item: true, stats: { STRENGTH: 5 } }])]);
+  const ctx = makeContext({ cls: 'mage', cataLevel: 50, resource: res });
+  const w = weightsFor('mage');
+  const l = { ...buildLoadout(profile([newItem('HYPERION', res)]), ctx, w) };
+  l.armor = { ...l.armor, LEGGINGS: newItem('POWER_WITHER_LEGGINGS', res) };
+  const price = { ADAPTIVE_BELT: 1e5, STARRED_ADAPTIVE_BELT: 2e6, FLAWLESS_SAPPHIRE_GEM: 3e6 };
+  const p = { get: (id) => ({ price: price[id] ?? 1e6, source: 'BZ' }) };
+  const ups = availableUpgrades(l, ctx, p);
+  assert.equal(new Set(ups.map((u) => u.key)).size, ups.length);
+  const labels = ups.map((u) => u.label);
+  for (const label of ['Buy Adaptive Belt', 'Buy fragged Adaptive Belt', 'Flawless Sapphire in Hyperion (unlock Sapphire slot)',
+    'Flawless Sapphire in Hyperion (unlock Combat slot)', 'Flawless Jasper in Hyperion (unlock slot)',
+    "Flawless Sapphire in Necron's Leggings (unlock slot 1)", "Flawless Sapphire in Necron's Leggings (unlock slot 2)"]) {
+    assert.equal(labels.filter((x) => x === label).length, 1, label);
+  }
+  // Banning one gem slot's step keeps the other's.
+  const key = (label) => ups.find((u) => u.label === label).key;
+  const [a, b] = [key('Flawless Sapphire in Hyperion (unlock Sapphire slot)'), key('Flawless Sapphire in Hyperion (unlock Combat slot)')];
+  const kept = scoreUpgrades(ups, l, evaluate(l, ctx, w), ctx, w, [a]).map((x) => ups[x.index].key);
+  assert.ok(!kept.includes(a) && kept.includes(b));
+});
+
 test('Ragnarock grants 1.5x its strength, and Chimera copies the active pet', () => {
   const ctx = makeContext({ cls: 'arch', cataLevel: 50, resource });
   const w = weightsFor('arch');
